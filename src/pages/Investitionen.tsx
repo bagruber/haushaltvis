@@ -159,9 +159,11 @@ export function Investitionen() {
         showSymbol: false,
         itemStyle: { color: s.color },
         emphasis: { focus: "series" as const },
-        data: s.data,
+        // Eine gestapelte Fläche kann keinen negativen Wert tragen: sie bricht dann unter die Nulllinie durch.
+        data: s.data.map((v) => Math.max(0, v)),
       })),
     };
+    const stackedNegativ = stacked.series.some((s) => s.data.some((v) => v < 0));
     const stackedTotals = stacked.years.map((_, i) => stacked.series.reduce((s, x) => s + (x.data[i] ?? 0), 0));
 
     // Nach dem Ausgegebenen geordnet, wie die Zahl, die rechts steht. Die Projekte selbst kommen nach
@@ -171,7 +173,7 @@ export function Investitionen() {
     const dauer = projects.filter((p) => p.daueransatz).sort(nachIst);
 
     return {
-      y, projects, imJahr, top, cov, jahrOpt, totalJahr, covJahr, stackedOpt, stackedYears: stacked.years, stackedTotals, vorhaben, dauer,
+      y, projects, imJahr, top, cov, jahrOpt, totalJahr, covJahr, stackedOpt, stackedYears: stacked.years, stackedTotals, stackedNegativ, vorhaben, dauer,
       offen, jahrOffen, offenText, letztesIst,
       dupVorhaben: doppelte(vorhaben.map((p) => p.label)),
       dupDauer: doppelte(dauer.map((p) => p.label)),
@@ -422,6 +424,12 @@ export function Investitionen() {
           ariaLabel="Investitionen über die Jahre, gestapelt nach Einzelplan, Jahressummen in der Tabelle darunter"
           style={{ height: 380 }}
         />
+        {view.stackedNegativ && (
+          <p className="max-w-2xl text-sm text-ink-soft">
+            Bucht eine Einrichtung in einem Jahr mehr zurück, als sie ausgibt, steht ihre Fläche
+            dort bei null. Die Jahressummen in der Tabelle rechnen die Rückbuchungen ein.
+          </p>
+        )}
         <ChartTable
           summary="Jahressummen als Tabelle"
           columns={["Jahr", "Summe Investitionen"]}
