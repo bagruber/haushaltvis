@@ -8,6 +8,7 @@ import { geladeneDaten } from "@/lib/data";
 import { kategorieTon } from "@/lib/kategorien";
 import { KLECKS_DREHUNG, KLECKS_PFAD } from "@/lib/marke.mjs";
 import { mitJahr, teilUrl } from "@/lib/teilen";
+import { buerger } from "@/lib/variante";
 import { standardJahr, useYearCtx, zeigtJahr } from "@/lib/year";
 
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -69,6 +70,9 @@ export function WechselMarke({ wechsel, className }: { wechsel: "neu" | "weg" | 
  * it marks a gap without implying a classification exists.
  */
 export function ThemaPlatzhalter() {
+  // „Thema folgt“ auf jeder Detailseite wäre in der öffentlichen Fassung ein
+  // Versprechen; dort steht der Platz leer.
+  if (buerger) return null;
   return (
     <Link
       to="/themen"

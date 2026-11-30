@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { createBrowserRouter, createHashRouter, Navigate, useParams } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
+import { NichtGefunden } from "./components/Zaehlung";
 
 // Temporäre interne Seiten — lazy, damit sie die Bürger-App nicht aufblähen.
 const Zuordnung = lazy(() => import("./pages/intern/Zuordnung"));
@@ -18,7 +19,7 @@ import { Querschnitte } from "./pages/Querschnitte";
 import { WofuerZahleIch } from "./pages/WofuerZahleIch";
 import { Gesamtliste } from "./pages/Gesamtliste";
 import { EinzelplanDetail } from "./pages/EinzelplanDetail";
-import { Themen } from "./pages/Themen";
+import { RechnerNichtVerfuegbar, Themen } from "./pages/Themen";
 import { PostenDetail } from "./pages/PostenDetail";
 import { EinrichtungDetail } from "./pages/EinrichtungDetail";
 import { Info } from "./pages/Info";
@@ -61,7 +62,8 @@ const routes = [
               : { path: "gesamtliste/:teil?", element: <Gesamtliste /> },
           ],
         },
-        { path: "/wofuer-zahle-ich", element: <WofuerZahleIch /> },
+        // Die Adresse bleibt, alte Links und Vorschaukarten führen sonst ins Leere.
+        { path: "/wofuer-zahle-ich", element: buerger ? <RechnerNichtVerfuegbar /> : <WofuerZahleIch /> },
         { path: "/gesamtliste", element: <Navigate to={buerger ? "/erkunden" : "/erkunden/gesamtliste"} replace /> },
         { path: "/einzelplan/:ep", element: <EinzelplanDetail /> },
         // Der Bereich (2-stellige Gliederung) neben /einrichtung und /posten:
@@ -90,7 +92,9 @@ const routes = [
               { path: "/intern/themen", element: <Suspense fallback={<Loading />}><ThemenVorschau /></Suspense> },
               { path: "/intern/themen/:id", element: <Suspense fallback={<Loading />}><ThemeDetail /></Suspense> },
             ]),
-        { path: "*", element: <Navigate to="/" replace /> },
+        // Erst melden, dann weiterleiten: nach dem Sprung auf die Startseite wüsste
+        // die Zählung nicht mehr, welche Adresse es nicht gab.
+        { path: "*", element: <><NichtGefunden /><Navigate to="/" replace /></> },
       ],
     },
   ];

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, FlowArrow, SquaresFour, Wrench } from "@phosphor-icons/react";
 import { usePageTitle } from "@/lib/title";
@@ -5,33 +6,24 @@ import { Klecks, RoseStatus, SeitenKopf } from "@/components/ui";
 import { GOLD_BASE } from "@/lib/colors";
 
 /**
- * Placeholder while the thematic view is unreleased: the M:N assignment of
- * Haushaltsstellen to Themen is a working draft and not authorised by the city,
- * so no thematic figures are shown anywhere in the public app.
+ * Eine Ansicht, die es in dieser Fassung nicht gibt. Der Text sagt, was fehlt
+ * und was es stattdessen gibt, und nichts darüber, ob oder wann sie kommt:
+ * „In Vorbereitung“ und „bis dahin“ wecken eine Erwartung, die niemand
+ * zusagen kann (Benedict, 30.11.2026).
  */
-export function Themen() {
-  usePageTitle("Themen");
+function NichtVerfuegbar({ titel, children }: { titel: string; children: ReactNode }) {
+  usePageTitle(titel);
   return (
     <div className="space-y-8">
-      <SeitenKopf titel="Themen" script="noch nicht verfügbar">
-        <RoseStatus>In Vorbereitung</RoseStatus>
+      <SeitenKopf titel={titel} script="nicht verfügbar">
+        <RoseStatus>Derzeit nicht verfügbar</RoseStatus>
       </SeitenKopf>
 
       <div className="max-w-2xl space-y-8">
-      <div className="space-y-3 rounded-lg border border-gold-200 bg-gold-100 p-5">
-        <p className="text-ink-soft">
-          Diese Ansicht soll den Haushalt nach Lebensbereichen wie Bildung, Mobilität oder Kultur
-          bündeln statt nach kameralen Aktenzeichen. Ein Posten kann zu mehreren Themen gehören.
-        </p>
-        <p className="text-ink-soft">
-          Die Zuordnung der rund 4.300 Haushaltsstellen ist ein Entwurf und{" "}
-          <b>von der Stadt Moosburg noch nicht freigegeben</b>. Bis dahin zeigen wir keine
-          thematischen Summen, auch nicht als Vorschau.
-        </p>
-      </div>
+      <div className="space-y-3 rounded-lg border border-gold-200 bg-gold-100 p-5">{children}</div>
 
       <section className="space-y-3">
-        <h2 className="font-display text-xl font-bold">Was bis dahin verfügbar ist</h2>
+        <h2 className="font-display text-xl font-bold">Was verfügbar ist</h2>
         <p className="text-ink-soft">
           Diese Ansichten beruhen direkt auf den amtlichen Haushaltsdaten:
         </p>
@@ -59,5 +51,38 @@ export function Themen() {
       </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * Die Zuordnung der Haushaltsstellen zu Themen ist ein Arbeitsentwurf und von
+ * der Stadt nicht freigegeben, deshalb zeigt die App nirgends thematische
+ * Summen.
+ */
+export function Themen() {
+  return (
+    <NichtVerfuegbar titel="Themen">
+      <p className="text-ink-soft">
+        Diese Ansicht würde den Haushalt nach Lebensbereichen wie Bildung, Mobilität oder Kultur
+        bündeln statt nach kameralen Aktenzeichen.
+      </p>
+      <p className="text-ink-soft">
+        Die Zuordnung der rund 4.300 Haushaltsstellen zu Themen ist{" "}
+        <b>von der Stadt Moosburg nicht freigegeben</b>. Deshalb zeigen wir keine thematischen
+        Summen, auch nicht als Vorschau.
+      </p>
+    </NichtVerfuegbar>
+  );
+}
+
+/** Steht in der Bürgerversion an der Adresse des Rechners (routes.tsx). */
+export function RechnerNichtVerfuegbar() {
+  return (
+    <NichtVerfuegbar titel="Wofür zahle ich?">
+      <p className="text-ink-soft">
+        Der Rechner, der aus Einkommensteuer und Grundsteuer einen persönlichen Beitrag zum
+        Haushalt schätzt, ist derzeit nicht verfügbar.
+      </p>
+    </NichtVerfuegbar>
   );
 }

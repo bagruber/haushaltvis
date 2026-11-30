@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { ArrowSquareOut, CaretDown, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { seite } from "@/lib/seiten";
+import { buerger } from "@/lib/variante";
 import { Search } from "./Search";
 import { Rose, Stripe } from "./ui";
 
@@ -20,7 +21,9 @@ const links = [
   eintrag("/", undefined, true),
   eintrag("/erkunden", "Erkunden"),
   eintrag("/themen"),
-  eintrag("/wofuer-zahle-ich"),
+  // Der Rechner ist in der Bürgerversion abgeschaltet; ein Menüpunkt, der zu
+  // „nicht verfügbar“ führt, verspricht mehr, als dahinter liegt.
+  ...(buerger ? [] : [eintrag("/wofuer-zahle-ich")]),
 ];
 
 // Active state is ink, not red: in a finance UI red reads as "deficit",
