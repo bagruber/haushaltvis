@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Timeline, TimelineControls } from "@/components/Timeline";
+import { NichtGefunden } from "@/components/Zaehlung";
 import { useAnsicht } from "@/lib/teilen";
 import { usePageTitle } from "@/lib/title";
 import { CaretRight } from "@phosphor-icons/react";
@@ -70,6 +71,7 @@ export function EinrichtungDetail() {
     return (
       <p className="text-ink-muted">
         Unbekannte Einrichtung. <Link className="text-red-600 underline" to="/erkunden">Zur Übersicht</Link>
+        <NichtGefunden />
       </p>
     );
 

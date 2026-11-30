@@ -5,6 +5,7 @@ import { usePageTitle } from "@/lib/title";
 import { CaretRight } from "@phosphor-icons/react";
 import { Chip, Loading, Teilen, ThemaPlatzhalter } from "@/components/ui";
 import { Timeline, TimelineControls } from "@/components/Timeline";
+import { NichtGefunden } from "@/components/Zaehlung";
 import { useAnsicht } from "@/lib/teilen";
 import { fmtDatum } from "@/lib/format";
 
@@ -47,6 +48,7 @@ export function PostenDetail() {
     return (
       <p className="text-ink-muted">
         Unbekannter Posten. <Link className="text-red-600 underline" to="/erkunden">Zur Übersicht</Link>
+        <NichtGefunden />
       </p>
     );
 

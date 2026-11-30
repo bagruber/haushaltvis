@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CaretRight } from "@phosphor-icons/react";
 import { Timeline, TimelineControls } from "@/components/Timeline";
 import { Chip, Kennzahl, Loading, Teilen } from "@/components/ui";
+import { NichtGefunden } from "@/components/Zaehlung";
 import { useData, incomeByCategory, incomeCategory, incomeCategorySeries, latestYear, nurPlanSatz } from "@/lib/data";
 import { useYearCtx } from "@/lib/year";
 import { usePageTitle } from "@/lib/title";
@@ -73,6 +74,7 @@ export function Einnahmeart({ teil }: { teil: string }) {
       <p className="text-ink-muted">
         Unbekannte Einnahmeart.{" "}
         <Link className="text-red-600 underline" to="/erkunden/einnahmen">Zu den Einnahmen</Link>
+        <NichtGefunden />
       </p>
     );
 

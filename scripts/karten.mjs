@@ -348,6 +348,9 @@ const SEITEN = [
 ]
 for (const [pfad, art, iconName, titel, satz] of SEITEN) {
   if (buerger && pfad.startsWith('/erkunden/gesamtliste')) continue
+  // Der Rechner ist in der Bürgerversion abgeschaltet; seine Karte würbe für
+  // etwas, das hinter der Adresse nicht mehr steht.
+  if (buerger && pfad === '/wofuer-zahle-ich') continue
   const bild = pfad === '/' ? '/ueberblick' : pfad
   nimm(pfad, titel, satz, bild, karteSeite({ art, iconName, titel, satz, adresse: adresse(pfad) }))
 }
@@ -436,6 +439,25 @@ for (const e of eintraege) {
   fs.mkdirSync(path.dirname(datei), { recursive: true })
   fs.writeFileSync(datei, html(e))
   htmlZahl++
+}
+
+// Nur die Bürgerversion darf gefunden werden, also nur sie bekommt eine
+// Sitemap, aus denselben Adressen. Mit Schrägstrich am Ende: jede Adresse ist
+// hier ein Ordner, ohne ihn antwortet der Server mit einer Weiterleitung.
+// Ohne <lastmod>, ein Datum je Adresse gibt es nicht. Ohne den Rechner, der
+// hier abgeschaltet ist: seine Adresse sagt nur noch, dass es ihn nicht gibt.
+if (buerger) {
+  const adressen = eintraege
+    .filter((e) => e.pfad !== '/wofuer-zahle-ich')
+    .map((e) => `${SITE}${basis}${e.pfad === '/' ? '' : `${e.pfad.slice(1)}/`}`)
+  fs.writeFileSync(
+    path.join(ordner, 'sitemap.xml'),
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      adressen.map((a) => `  <url><loc>${a}</loc></url>\n`).join('') +
+      '</urlset>\n',
+  )
+  console.log(`sitemap.xml: ${adressen.length} Adressen`)
 }
 
 const aufgaben = eintraege

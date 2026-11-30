@@ -37,6 +37,11 @@ if (!nurPruefen) {
     fs.rmSync(path.join(ordner, name), { force: true })
   }
 
+  // Suchmaschinen sollen nur diese Version finden; index.html sperrt jeden
+  // Build. Vor karten.mjs, das die Datei für jede Adresse kopiert.
+  const start = path.join(ordner, 'index.html')
+  fs.writeFileSync(start, fs.readFileSync(start, 'utf8').replace(/\s*<meta\s+name="robots"[^>]*>/, ''))
+
   // Nur die Suchwörter, und nur für Stellen, die es im beschlossenen Haushalt gibt.
   const erl = lies(path.join(daten, 'erlaeuterungen.json'))
   schreib('erlaeuterungen.json', {

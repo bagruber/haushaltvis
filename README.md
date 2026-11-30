@@ -15,7 +15,7 @@ Diagramme und ein „Wofür zahle ich?"-Rechner.
 > Haushaltsstellen bleiben dabei unverändert. Im Zweifel ist der offizielle
 > Haushaltsplan der Stadt verbindlich. Wünsche, Bug-Reports und Datenanfragen
 > gerne als [GitHub-Issue](https://github.com/bagruber/haushaltvis/issues).
-> Keine Datenerfassung, kein Tracking, keine Cookies.
+> Aufrufe werden ohne Cookies gezählt, nur auf moosburg.eu.
 
 ## Was zeigt die App?
 
@@ -40,8 +40,8 @@ Einzelposten**, jeweils verlinkt; Themen sind eine zusätzliche Schicht darüber
 
 ## Stack
 
-Bewusst minimal — läuft rein statisch auf GitHub Pages, ohne Backend, ohne
-Tracking.
+Bewusst minimal — läuft rein statisch auf GitHub Pages, ohne Backend. Auf
+moosburg.eu werden die Aufrufe ohne Cookies gezählt ([PLATTFORM.md](PLATTFORM.md)).
 
 - **[Vite](https://vite.dev) 6** + **React 19** + **React Router 7** + **TypeScript**
 - **[Tailwind CSS v4](https://tailwindcss.com)** via `@tailwindcss/vite`
@@ -115,7 +115,8 @@ fertig aufbereiteten Daten liegen in `public/data/` bzw. `data/processed/`.
 | | Ratsversion | Bürgerversion |
 |---|---|---|
 | Für | Stadtrat und Verwaltung | Bürgerinnen und Bürger |
-| Adresse | bagruber.github.io/haushaltvis | moosburg.eu/haushalt (bis zur Freigabe unverlinkt) |
+| Adresse | bagruber.github.io/haushaltvis | moosburg.eu/haushalt |
+| Suchmaschinen | gesperrt (`noindex`) | erwünscht; `buerger.mjs` nimmt `noindex` heraus, `karten.mjs` schreibt `sitemap.xml` |
 | Inhalt | alles, auch Entwurf, Finanzplan, Zwischenstände, Erläuterungen, Gesamtliste | nur Beschlossenes; von den Erläuterungen nur die Suchwörter |
 | Deploy | `pages.yml`, automatisch bei Push auf `main` | `moosburg-eu.yml`, vorerst nur von Hand |
 

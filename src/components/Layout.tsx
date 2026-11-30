@@ -4,6 +4,7 @@ import { Footer } from "./Footer";
 import { YearBar } from "./YearBar";
 import { YearUrlSync, zeigtJahr } from "@/lib/year";
 import { AnsichtUrlSync } from "@/lib/teilen";
+import { Zaehlung } from "./Zaehlung";
 
 // Of the year routes, those with lists that can show official numbers. Nicht die
 // Gesamtliste: dort stehen die Nummern immer, ein Schalter waere sinnlos.
@@ -23,6 +24,7 @@ export function Layout() {
       <a href="#inhalt" className="skip-link">Zum Inhalt springen</a>
       <YearUrlSync />
       <AnsichtUrlSync />
+      <Zaehlung />
       <Header />
       {showYear && (
         <div className="sticky top-[var(--kopf-hoehe)] z-10">

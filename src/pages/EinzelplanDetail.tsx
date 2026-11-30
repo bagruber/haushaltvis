@@ -16,6 +16,7 @@ import { useAnsicht, useTeilScroll } from "@/lib/teilen";
 import { Timeline, TimelineControls } from "@/components/Timeline";
 import { CaretRight } from "@phosphor-icons/react";
 import { AbschnittLink, Klecks, Loading, Teilen, WechselMarke } from "@/components/ui";
+import { NichtGefunden } from "@/components/Zaehlung";
 import { Nummer, Nummerngeruest, doppelte, useNummern } from "@/lib/nummern";
 import { EINZELPLAN_COLORS } from "@/lib/colors";
 import { einzelplanKategorie } from "@/lib/kategorien";
@@ -75,7 +76,7 @@ export function EinzelplanDetail() {
   if (error) return <p className="text-red-600">Daten konnten nicht geladen werden.</p>;
   if (!view) return <Loading />;
   if (!/^[0-9]$/.test(ep))
-    return <p className="text-ink-muted">Unbekannter Einzelplan. <Link className="text-red-600 underline" to="/erkunden">Zur Übersicht</Link></p>;
+    return <p className="text-ink-muted">Unbekannter Einzelplan. <Link className="text-red-600 underline" to="/erkunden">Zur Übersicht</Link><NichtGefunden /></p>;
 
   const color = EINZELPLAN_COLORS[ep] ?? "#999";
 

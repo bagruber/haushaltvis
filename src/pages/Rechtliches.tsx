@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { usePageTitle } from "@/lib/title";
+import { buerger } from "@/lib/variante";
 
 // Rechtsseiten. Das Projekt gilt als privates, nicht-kommerzielles
 // Transparenzprojekt.
@@ -52,37 +53,59 @@ export function Datenschutz() {
       <section className="space-y-2 text-ink-soft">
         <h2 className="font-display text-xl font-bold text-ink">Kurzfassung</h2>
         <p>
-          Diese Website erhebt <b>keine personenbezogenen Daten</b>: kein Tracking, keine
-          Cookies, keine Analyse-Dienste, keine Kontaktformulare. Alle Inhalte (auch die
+          Diese Website setzt <b>keine Cookies</b> und bindet keine Analyse-Dienste Dritter
+          ein; Kontaktformulare gibt es nicht. Unter moosburg.eu werden die Aufrufe gezählt,
+          auf dem eigenen Server und ohne Cookies. Was dabei festgehalten wird, steht in der{" "}
+          <a href="https://moosburg.eu/datenschutz/" className="underline hover:text-ink">
+            Datenschutzerklärung von moosburg.eu
+          </a>
+          . Alle Inhalte (auch die
           Schriften) werden von diesem Server selbst ausgeliefert; es werden keine Inhalte von
-          Drittanbietern nachgeladen. Eingaben im Rechner „Wofür zahle ich?" werden
-          ausschließlich lokal im Browser verarbeitet und nicht übertragen.
+          Drittanbietern nachgeladen.
+          {!buerger && (
+            <>
+              {" "}Eingaben im Rechner „Wofür zahle ich?" werden ausschließlich lokal im Browser
+              verarbeitet und nicht übertragen.
+            </>
+          )}
         </p>
       </section>
       <section className="space-y-2 text-ink-soft">
         <h2 className="font-display text-xl font-bold text-ink">Hosting</h2>
-        <p>
-          Die Seite wird derzeit als statische Website über <b>GitHub Pages</b> (GitHub, Inc.,
-          USA) ausgeliefert. GitHub verarbeitet beim Abruf technisch notwendige Verbindungsdaten
-          (insbesondere die IP-Adresse) in Server-Logs; Details in der{" "}
-          <a
-            href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
-            className="underline hover:text-ink"
-            rel="noreferrer"
-          >
-            Datenschutzerklärung von GitHub
-          </a>
-          . Der Betreiber dieser Seite hat auf diese Logs keinen Zugriff und führt keine eigene
-          Protokollierung durch.
-        </p>
+        {/* Die Bürgerversion liegt auf moosburg.eu, die Ratsversion auf GitHub
+            Pages: zwei Hoster, zwei Texte. */}
+        {buerger ? (
+          <p>
+            Die Seite liegt auf moosburg.eu. Wer sie ausliefert und was der Hoster dabei
+            verarbeitet, steht in der{" "}
+            <a href="https://moosburg.eu/datenschutz/" className="underline hover:text-ink">
+              Datenschutzerklärung von moosburg.eu
+            </a>
+            .
+          </p>
+        ) : (
+          <p>
+            Die Seite wird derzeit als statische Website über <b>GitHub Pages</b> (GitHub, Inc.,
+            USA) ausgeliefert. GitHub verarbeitet beim Abruf technisch notwendige Verbindungsdaten
+            (insbesondere die IP-Adresse) in Server-Logs; Details in der{" "}
+            <a
+              href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
+              className="underline hover:text-ink"
+              rel="noreferrer"
+            >
+              Datenschutzerklärung von GitHub
+            </a>
+            . Der Betreiber dieser Seite hat auf diese Logs keinen Zugriff.
+          </p>
+        )}
       </section>
       <section className="space-y-2 text-ink-soft">
         <h2 className="font-display text-xl font-bold text-ink">Verantwortlicher & Rechte</h2>
         <p>
           Verantwortlich ist der im <Link to="/impressum" className="underline hover:text-ink">Impressum</Link>{" "}
-          genannte Betreiber. Da keine personenbezogenen Daten erhoben oder gespeichert werden,
-          laufen Auskunfts-, Berichtigungs- und Löschansprüche (Art. 15–17 DSGVO) in der Praxis
-          leer - bei Fragen genügt eine formlose Nachricht.
+          genannte Betreiber. Ihre Rechte auf Auskunft, Berichtigung und Löschung (Art. 15–17
+          DSGVO) und wie Sie der Zählung widersprechen, stehen ebenfalls in der
+          Datenschutzerklärung von moosburg.eu - bei Fragen genügt eine formlose Nachricht.
         </p>
       </section>
     </div>

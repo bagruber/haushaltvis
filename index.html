@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Vorerst fuer beide Versionen. Die Ratsversion zeigt Unbeschlossenes und
-         soll nicht gefunden werden; die Buergerversion erst nach der Freigabe. -->
+    <!-- Fuer jeden Build. Die Ratsversion zeigt Unbeschlossenes und soll nicht
+         gefunden werden; nur aus der Buergerversion fuer moosburg.eu nimmt
+         scripts/buerger.mjs die Zeile heraus. -->
     <meta name="robots" content="noindex" />
     <title>Haushalt Moosburg - Wohin fließt das Geld?</title>
     <meta
@@ -33,5 +34,10 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <!-- Zaehlung von moosburg.eu. Absolut und nicht an die base gebunden: die
+         Datei gehoert dem Portal und liegt in der Domain-Wurzel. Auf GitHub
+         Pages laeuft der Aufruf ins Leere, so gewollt. Warum ohne Banner und
+         nie mit Sitzungs-ID im Browser: moosburg-eu, README, "Zaehlen". -->
+    <script src="/assets/zaehler.js" defer></script>
   </body>
 </html>

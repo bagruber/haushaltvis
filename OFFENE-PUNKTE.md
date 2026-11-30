@@ -21,9 +21,10 @@ Noch offen:
 - **Themenfarbe der Farbflaeche** (Tiefrot) und **Null mit Schraegstrich** in
   Atkinson: am 14.09.2026 vorerst so akzeptiert, vor einer endgueltigen
   Entscheidung noch einmal ansehen.
-- **Vor einem Merge nach `main`:** `noindex` aus `index.html` entfernen, die
-  Schriftpakete in `hausbasis/baseline.json` eintragen, den Vorschau-Schritt in
-  `pages.yml` und `probe-vorschau.yml` wieder entfernen.
+- **Vor einem Merge nach `main`:** die Schriftpakete in
+  `hausbasis/baseline.json` eintragen, den Vorschau-Schritt in `pages.yml` und
+  `probe-vorschau.yml` wieder entfernen. (`noindex` bleibt in `index.html`,
+  nur die Buergerversion verliert es, siehe PLATTFORM.md.)
 
 ## Diagramm-Bedienung (seit 15.10.2026)
 

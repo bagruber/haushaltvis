@@ -5,8 +5,21 @@ Domain steht im Repo `moosburg-eu` (BRIEFING.md, README.md).
 
 ## Stand
 
-- Erste öffentliche Variante, seit 24.11.2026 online, **noch nicht freigegeben**: nirgends verlinkt,
-  nicht in `sitemap.xml` oder `llms.txt` des Portals, `noindex` in `index.html`.
+- Online seit 24.11.2026, **freigegeben seit 30.11.2026**. Verlinkung auf der
+  Portalseite und die Einträge in `sitemap.xml` und `llms.txt` des Portals
+  liegen im Repo `moosburg-eu`.
+- Suchmaschinen: `index.html` trägt `noindex` für jeden Build. Nur
+  `scripts/buerger.mjs` nimmt es heraus, vor `karten.mjs`, das die Datei für
+  jede Adresse kopiert. Die Ratsversion auf GitHub Pages bleibt gesperrt.
+- Sitemap: `karten.mjs` schreibt in der Bürgerversion `sitemap.xml` aus
+  denselben Adressen wie die Vorschaukarten, ohne `<lastmod>` und mit
+  Schrägstrich am Ende, weil der Server sonst weiterleitet. Die `.htaccess`
+  liefert sie als Datei aus: Pfade mit Endung gehen nicht an die App.
+- Zählung: `/assets/zaehler.js` der Domain (moosburg-eu, README „Zählen“).
+  Routenwechsel, unbekannte Posten, Einrichtungen, Einzelpläne und
+  Einnahmearten und die Suchbegriffe meldet die App selbst
+  (`src/components/Zaehlung.tsx`, `Search.tsx`). Auf GitHub Pages läuft der
+  Aufruf ins Leere.
 - Deploy nur von Hand: Actions → „Deploy auf moosburg.eu/haushalt/“ → Run
   workflow (`.github/workflows/moosburg-eu.yml`).
 
@@ -80,6 +93,5 @@ Portal-Deploy den Ordner nicht anfasst.
 
 ## Freigabe
 
-1. `noindex` in `index.html` nur für die Bürgerversion entfernen.
-2. Auf der Portalseite verlinken, in `sitemap.xml` und `llms.txt` eintragen.
-3. Den Deploy-Workflow auf Push nach `main` stellen.
+Seit 30.11.2026, siehe Stand. Noch offen: den Deploy-Workflow auf Push nach
+`main` stellen.

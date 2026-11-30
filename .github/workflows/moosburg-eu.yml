@@ -5,9 +5,9 @@ name: Deploy auf moosburg.eu/haushalt/
 # scripts/buerger.mjs). Gebaut aus demselben Stand wie die Ratsversion auf
 # GitHub Pages (pages.yml).
 #
-# Bis zur Freigabe nur von Hand: Actions → „Deploy auf moosburg.eu/haushalt/“
-# → Run workflow. Die Seite ist auf moosburg.eu nirgends verlinkt und trägt
-# noindex (index.html).
+# Vorerst nur von Hand: Actions → „Deploy auf moosburg.eu/haushalt/“ → Run
+# workflow. Freigegeben seit 30.11.2026: buerger.mjs nimmt das noindex aus
+# index.html, karten.mjs schreibt sitemap.xml.
 on:
   workflow_dispatch:
 

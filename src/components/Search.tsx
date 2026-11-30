@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useData, searchIndex, searchRank } from "@/lib/data";
@@ -18,6 +18,12 @@ export function Search({ mobil, onNavigate }: { mobil?: boolean; onNavigate?: ()
   const index = useMemo(() => (data ? searchIndex(data) : []), [data]);
   const results = useMemo(() => searchRank(index, q), [index, q]);
   const showList = open && results.length > 0;
+
+  // Jeder Zwischenstand geht an die Zählung von moosburg.eu, die daraus den
+  // gesuchten Begriff macht. Gezählt wird er dort ohne Bezug zum Besuch.
+  useEffect(() => {
+    if (q.trim()) window.zaehl?.melde?.("suche", { q, n: results.length });
+  }, [q, results.length]);
 
   const go = (route: string) => {
     setQ("");
