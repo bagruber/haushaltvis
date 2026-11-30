@@ -78,7 +78,10 @@ export function Methodik() {
           <li>
             <b><Term name="interne-verrechnung">Interne Verrechnungen</Term></b> (Zuführungen
             zwischen den Haushalten, innere Verrechnungen, Rücklagen) sind in Übersichten
-            ausgeblendet, da sie sonst doppelt zählen.
+            ausgeblendet, da sie sonst doppelt zählen. Das Haushaltsvolumen auf der Startseite
+            enthält sie: Es ist die Zahl aus der Haushaltssatzung, und nur dort sind Einnahmen und
+            Ausgaben gleich hoch. Ohne Internes unterscheiden sich beide um das, was in die
+            Rücklagen geht oder aus ihnen kommt.
           </li>
           <li>
             <b>Themen sind eine zusätzliche Schicht (M:N):</b> Ein Posten kann mehreren

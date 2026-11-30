@@ -55,6 +55,12 @@ export function incomeCategory(p) {
  * @returns {boolean}
  */
 export function isInternal(p) {
+  // Innere Verrechnungen stehen im Gruppierungsplan unter 169 (Einnahme) und
+  // 679 (Ausgabe). Am Text allein fiel eine Seite durch: „Verwaltungskosten-
+  // beiträge“ (6792) trägt das Wort nicht, die Gegenbuchung 1692 schon. Die
+  // Ausgabe zählte mit, die Einnahme nicht, und beide Summen lagen um diesen
+  // Betrag auseinander.
+  if (/^(169|679)/.test(p.grz ?? "")) return true;
   const t = `${p.grz_text ?? ""} ${p.kontotext ?? ""}`.toLowerCase();
   return (
     t.includes("innere verrechnung") ||

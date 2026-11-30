@@ -411,6 +411,22 @@ export function budgetYearSeries(data: Data, ea: EA, haushalt?: Haushalt): YearS
   };
 }
 
+/**
+ * Das Haushaltsvolumen eines Jahres, wie es in der Haushaltssatzung steht: alle
+ * Ansätze eines Haushalts, auch die internen. Einnahmen und Ausgaben sind in
+ * jedem der beiden Haushalte gleich hoch, deshalb genügt eine Seite. Die
+ * Auswertungen rechnen sonst ohne Internes (budgetYearSeries); diese Zahl ist
+ * die, die im Beschluss und in der Zeitung steht.
+ */
+export function haushaltsvolumen(data: Data, year: number): Record<Haushalt, number> {
+  const out = { verwaltung: 0, vermoegen: 0 } as Record<Haushalt, number>;
+  for (const f of factsOfYear(data.budget, year)) {
+    const p = data.budget.posten[f.hhst_id];
+    if (p?.ea === "A" && f.ansatz != null) out[p.haushalt] += f.ansatz;
+  }
+  return out;
+}
+
 /** Ausgaben minus Einnahmen — the share the general budget has to carry. */
 export function netSeries(ausgaben: YearSeries, einnahmen: YearSeries): YearSeries {
   const sub = (a: (number | null)[], e: (number | null)[]) =>
@@ -599,8 +615,13 @@ export interface Mover {
 /**
  * Biggest year-over-year Ansatz changes per Posten (highlights "Das fällt auf").
  * Internal/technical lines are excluded.
+ *
+ * Nur Posten, die es in beiden Jahren gibt: Ein neuer oder weggefallener Posten
+ * ändert sich um seinen ganzen Betrag und stünde immer oben, ohne etwas zu
+ * sagen. Umsatzsteuer und Vorsteuer laufen durch den Haushalt nur hindurch,
+ * Einnahme und Ausgabe ändern sich dort im Gleichschritt.
  */
-export function topMovers(data: Data, fromYear: number, toYear: number, limit = 8): Mover[] {
+export function topMovers(data: Data, fromYear: number, toYear: number, limit = 8, haushalt?: Haushalt): Mover[] {
   const prev = new Map<string, number>();
   const cur = new Map<string, number>();
   for (const f of factsOfYear(data.budget, fromYear)) if (f.ansatz != null) prev.set(f.hhst_id, f.ansatz);
@@ -609,8 +630,11 @@ export function topMovers(data: Data, fromYear: number, toYear: number, limit = 
   for (const id of new Set([...prev.keys(), ...cur.keys()])) {
     const p = data.budget.posten[id];
     if (!p || isInternal(p)) continue;
+    if (haushalt && p.haushalt !== haushalt) continue;
+    if (/umsatzst|vorsteuer/i.test(p.grz_text ?? "")) continue;
     const a = prev.get(id) ?? 0;
     const c = cur.get(id) ?? 0;
+    if (a <= 0 || c <= 0) continue;
     const delta = c - a;
     if (Math.abs(delta) < 50000) continue;
     out.push({

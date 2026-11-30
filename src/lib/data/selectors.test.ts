@@ -8,7 +8,10 @@ import { abschnittName, factsOfYear, factsOfHhst, postenOfGlz, latestYear, mitEn
 import type { SearchItem } from "./selectors";
 import {
   bereichSeries,
+  budgetYearSeries,
   einrichtungSeries,
+  haushaltsvolumen,
+  topMovers,
   totals,
   expenseShareByPrimaryTheme,
   netBurdenByEinzelplan,
@@ -388,6 +391,71 @@ describe("incomeCategory / isInternal (Klassifikationsregeln)", () => {
     expect(isInternal(posten({ grz_text: "Innere Verrechnung Bauhof" }))).toBe(true);
     expect(isInternal(posten({ kontotext: "Zuführung zum Vermögenshaushalt" }))).toBe(true);
     expect(isInternal(posten({ grz_text: "Personalausgaben" }))).toBe(false);
+  });
+
+  it("erkennt innere Verrechnungen an der Gruppierung, auch ohne das Wort im Text", () => {
+    expect(isInternal(posten({ grz: "6792", grz_text: "Verwaltungskostenbeiträge", ea: "A" }))).toBe(true);
+    expect(isInternal(posten({ grz: "1692", grz_text: "Innere Verrechnungen Verwaltungskostenbeiträge" }))).toBe(true);
+    expect(isInternal(posten({ grz: "6780", grz_text: "Erstattungen an Gemeinden", ea: "A" }))).toBe(false);
+  });
+});
+
+describe("Haushaltsvolumen und bereinigte Summen (Startseite)", () => {
+  const jahre = beschlossen.meta.years;
+
+  it("das Volumen ist je Haushalt auf beiden Seiten gleich hoch", () => {
+    for (const y of jahre) {
+      const ein = { verwaltung: 0, vermoegen: 0 };
+      for (const f of factsOfYear(data.budget, y)) {
+        const p = data.budget.posten[f.hhst_id];
+        if (p?.ea === "E" && f.ansatz != null) ein[p.haushalt] += f.ansatz;
+      }
+      const aus = haushaltsvolumen(data, y);
+      expect(aus.verwaltung, `Verwaltungshaushalt ${y}`).toBeCloseTo(ein.verwaltung, 0);
+      expect(aus.vermoegen, `Vermögenshaushalt ${y}`).toBeCloseTo(ein.vermoegen, 0);
+    }
+  });
+
+  // Ohne Internes dürfen sich Einnahmen und Ausgaben nur um das unterscheiden,
+  // was in die Rücklagen geht oder aus ihnen kommt. Bleibt mehr übrig, wird
+  // eine interne Buchung nur auf einer Seite erkannt.
+  it("ohne Internes unterscheiden sich beide Seiten nur um Rücklagen und Reserve", () => {
+    const einnahmen = budgetYearSeries(data, "E").ansatz;
+    const ausgaben = budgetYearSeries(data, "A").ansatz;
+    for (const y of jahre) {
+      const i = data.budget.meta.years.indexOf(y);
+      let ruecklagen = 0;
+      for (const f of factsOfYear(data.budget, y)) {
+        const p = data.budget.posten[f.hhst_id];
+        if (!p || f.ansatz == null) continue;
+        const t = `${p.grz_text ?? ""} ${p.kontotext ?? ""}`.toLowerCase();
+        if (/rücklage|deckungsreserve|fehlbetrag|überschuss|abschlusstechni/.test(t)) {
+          ruecklagen += p.ea === "A" ? f.ansatz : -f.ansatz;
+        }
+      }
+      expect(Math.abs((einnahmen[i] ?? 0) - (ausgaben[i] ?? 0) - ruecklagen), `Jahr ${y}`).toBeLessThan(5);
+    }
+  });
+});
+
+describe("topMovers (Das fällt auf)", () => {
+  const y = Math.max(...beschlossen.meta.years);
+
+  it("nennt keinen Posten, der neu dazukommt oder wegfällt", () => {
+    const m = topMovers(data, y - 1, y, 50);
+    expect(m.length).toBeGreaterThan(0);
+    for (const x of m) {
+      expect(x.from, x.hhst_id).toBeGreaterThan(0);
+      expect(x.to, x.hhst_id).toBeGreaterThan(0);
+    }
+  });
+
+  it("bleibt im gewählten Haushalt und lässt die durchlaufende Umsatzsteuer weg", () => {
+    for (const x of topMovers(data, y - 1, y, 50, "verwaltung")) {
+      const p = data.budget.posten[x.hhst_id];
+      expect(p.haushalt).toBe("verwaltung");
+      expect(p.grz_text ?? "").not.toMatch(/umsatzst|vorsteuer/i);
+    }
   });
 });
 

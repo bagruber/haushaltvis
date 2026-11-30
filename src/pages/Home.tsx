@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { EChartsOption } from "echarts";
-import { ArrowRight, CaretRight, Coins, FlowArrow, SquaresFour } from "@phosphor-icons/react";
+import { ArrowRight, CaretRight, Coins } from "@phosphor-icons/react";
 import { EChart } from "@/components/EChart";
 import { ChartTable } from "@/components/ChartTable";
-import { useData, budgetYearSeries, adjustSeries, latestYear, topMovers } from "@/lib/data";
+import { useData, budgetYearSeries, adjustSeries, haushaltsvolumen, latestYear, topMovers } from "@/lib/data";
+import { seite } from "@/lib/seiten";
+import { buerger } from "@/lib/variante";
 import { useYearCtx } from "@/lib/year";
 import { usePageTitle } from "@/lib/title";
 import {
@@ -13,7 +15,6 @@ import {
   KategorieZeile,
   Klecks,
   Loading,
-  RoseStatus,
   SeitenKopf,
   SeitenTitel,
   SketchGround,
@@ -50,6 +51,7 @@ export function Home() {
     const vmh = budgetYearSeries(data, "A", "vermoegen");
     const ausgaben = budgetYearSeries(data, "A");
     const einnahmen = budgetYearSeries(data, "E");
+    const volumen = haushaltsvolumen(data, y);
 
     const ctx = data.context;
     // Basis = erstes Datenjahr: alle drei Reihen starten dort bei 100, sodass
@@ -180,7 +182,7 @@ export function Home() {
       notiz: breit ? { text: "höchster Ansatz", x: String(years[hoechstes]), y: summen[hoechstes] } : undefined,
       ausgaben: ausgaben.ansatz[i] ?? 0,
       einnahmen: einnahmen.ansatz[i] ?? 0,
-      investAnteil: (vmh.ansatz[i] ?? 0) / ((vwh.ansatz[i] ?? 0) + (vmh.ansatz[i] ?? 1)),
+      volumen,
       pop,
       basis,
       popGrowth: pop && popFirst ? pop / popFirst - 1 : null,
@@ -195,7 +197,7 @@ export function Home() {
   const movers = useMemo(() => {
     if (!data) return [];
     const y = latestYear(data.budget);
-    return topMovers(data, y - 1, y, 4);
+    return topMovers(data, y - 1, y, 5, "verwaltung");
   }, [data]);
 
   useTeilScroll(teil, !!view);
@@ -212,21 +214,32 @@ export function Home() {
       <SeitenKopf titel="Der Haushalt, öffentlich lesbar" script="transparent" className="sm:text-5xl">
         <p className="text-lg">
           Jedes Jahr beschließt der Stadtrat, wofür Moosburg Geld ausgibt und woher es kommt:
-          den <b>Haushalt</b>, {fmtEurShort(view.ausgaben)} im Jahr {view.y}. Hier ist er durchsuchbar,
-          bis zur einzelnen Buchungszeile.
+          den <b>Haushalt</b>, {fmtEurShort(view.volumen.verwaltung + view.volumen.vermoegen)} im Jahr {view.y}.
+          Hier ist er durchsuchbar, bis zur einzelnen Buchungszeile.
         </p>
       </SeitenKopf>
 
       <section className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 border-y border-ink-line py-6">
-        <Kennzahl wert={fmtEurShort(view.ausgaben)} label={`Ausgaben ${view.y}, Ansatz beider Haushalte`} />
-        <Kennzahl wert={fmtEurShort(view.einnahmen)} label={`Einnahmen ${view.y}, Ansatz beider Haushalte`} />
+        {/* Das Volumen aus der Haushaltssatzung, nicht die bereinigten Summen:
+            Nur dort sind Einnahmen und Ausgaben gleich hoch. Ohne Internes
+            unterscheiden sie sich um das, was in die Rücklagen geht oder aus
+            ihnen kommt, und zwei ungleiche Zahlen nebeneinander lesen sich wie
+            ein Fehler. */}
         <Kennzahl
-          wert={view.proKopfNominal ? fmtEur(Math.round(view.proKopfNominal)) : "-"}
-          label={view.pop ? `je Einwohner, bei ${view.pop.toLocaleString("de-DE")} Einwohnern` : "je Einwohner"}
+          wert={fmtEurShort(view.volumen.verwaltung + view.volumen.vermoegen)}
+          label={`Haushaltsvolumen ${view.y}: Einnahmen und Ausgaben, beide gleich hoch`}
         />
         <Kennzahl
-          wert={`${Math.round(view.investAnteil * 100)} %`}
-          label={<>davon <Term name="investition">Investitionen</Term>, der Rest ist laufender Betrieb</>}
+          wert={fmtEurShort(view.volumen.verwaltung)}
+          label={<><Term name="verwaltungshaushalt">Verwaltungshaushalt</Term>, der laufende Betrieb</>}
+        />
+        <Kennzahl
+          wert={fmtEurShort(view.volumen.vermoegen)}
+          label={<><Term name="vermoegenshaushalt">Vermögenshaushalt</Term>, was länger bleibt</>}
+        />
+        <Kennzahl
+          wert={view.proKopfNominal ? fmtEur(Math.round(view.proKopfNominal)) : "-"}
+          label={view.pop ? `Ausgaben je Einwohner, bei ${view.pop.toLocaleString("de-DE")} Einwohnern` : "Ausgaben je Einwohner"}
         />
       </section>
 
@@ -243,9 +256,22 @@ export function Home() {
           Der laufende Betrieb wächst stetig, Investitionen schwanken stark. Aussagekräftig ist
           deshalb erst die Reihe über mehrere Jahre.
         </p>
+        <p className="text-ink-soft">
+          Im Haushaltsvolumen stecken Beträge, die die Stadt nur intern verrechnet oder zwischen
+          beiden Haushalten verschiebt. Ohne sie gibt Moosburg {view.y} {fmtEurShort(view.ausgaben)} aus
+          und nimmt {fmtEurShort(view.einnahmen)} ein
+          {view.einnahmen !== view.ausgaben && (
+            <>
+              ; der Unterschied von {fmtEurShort(Math.abs(view.einnahmen - view.ausgaben))}{" "}
+              {view.einnahmen > view.ausgaben ? "geht in Rücklagen und Reserve" : "kommt aus den Rücklagen"}
+            </>
+          )}
+          . Mit diesen Zahlen rechnen die Darstellungen hier.
+        </p>
       </section>
 
-      {view.proKopfNominal != null && (
+      {/* Der Rechner hinter diesem Block ist in der Bürgerversion abgeschaltet. */}
+      {!buerger && view.proKopfNominal != null && (
         <section className="relative overflow-hidden rounded-lg bg-flaeche-haushalt text-cream">
           <SketchGround className="-bottom-10 -right-8 h-[380px] w-[440px] bg-cream opacity-[0.14]" />
           <div className="relative max-w-2xl px-6 pt-7 pb-10 sm:px-10 sm:pt-9 sm:pb-12">
@@ -360,9 +386,14 @@ export function Home() {
               <AbschnittLink pfad="/ueberblick/auffaelliges" titel="Das fällt auf" />
             </h2>
             <span className="text-xs text-ink-muted">
-              Größte Veränderungen {latestYear(data!.budget) - 1} → {latestYear(data!.budget)}
+              Größte Veränderungen im laufenden Betrieb {latestYear(data!.budget) - 1} → {latestYear(data!.budget)}
             </span>
           </div>
+          <p className="max-w-2xl text-ink-soft">
+            Verglichen sind Posten, die es in beiden Jahren gibt. Was neu dazukommt oder wegfällt,
+            ändert sich um seinen ganzen Betrag und steht deshalb nicht hier, ebenso wenig die
+            Investitionen, die von Jahr zu Jahr ohnehin stark schwanken.
+          </p>
           <ul>
             {movers.map((m) => {
               const up = m.delta > 0;
@@ -401,33 +432,45 @@ export function Home() {
 
       {/* Tiles from sm on; below that register entries without frame. */}
       <section className="grid sm:grid-cols-2 sm:gap-4">
+        {/* Nur, was es gibt. Die Themen-Sicht stand hier mit „In Vorbereitung“
+            und warb für etwas, das niemand öffnen kann. */}
         {[
           {
             to: "/erkunden",
-            titel: "Haushalt erkunden",
-            satz: "Vom Gesamthaushalt bis zur einzelnen Haushaltsstelle, mit Einnahmen, Investitionen und Querschnitten.",
-            klecks: <Klecks farbe="#c8102e" icon={FlowArrow} />,
+            titel: "Geldfluss",
+            satz: "Woher das Geld kommt und wohin es geht, vom Gesamthaushalt bis zur einzelnen Haushaltsstelle.",
+            farbe: "#c8102e",
           },
           {
-            to: "/themen",
-            titel: "Themen-Sicht",
-            satz: "Der Haushalt nach Lebensbereichen statt nach Aktenzeichen.",
-            klecks: <Klecks farbe="#b8964e" icon={SquaresFour} variante={1} />,
-            status: <RoseStatus className="mt-2">In Vorbereitung</RoseStatus>,
+            to: "/erkunden/einnahmen",
+            titel: "Einnahmen",
+            satz: "Steuern, Gebühren, Zuweisungen und Kredite, und wie sie sich über die Jahre verschieben.",
+            farbe: "#0a9e4c",
           },
-        ].map((k) => (
+          {
+            to: "/erkunden/investitionen",
+            titel: "Investitionen",
+            satz: "Bauvorhaben und Anschaffungen mit Laufzeit, und wer wie viel davon bezahlt.",
+            farbe: "#009ac7",
+          },
+          {
+            to: "/erkunden/querschnitte",
+            titel: "Querschnitte",
+            satz: "Kostenblöcke wie Personal, Bauen oder Energie über den ganzen Haushalt hinweg.",
+            farbe: "#b8964e",
+          },
+        ].map((k, i) => (
           <Link
             key={k.to}
             to={k.to}
             className="group grid grid-cols-[46px_1fr_18px] items-center gap-3 border-t border-ink-line py-3 first:border-t-0 sm:grid-cols-1 sm:content-start sm:gap-3 sm:rounded-lg sm:border sm:bg-white sm:p-5 sm:first:border-t sm:hover:border-ink-muted transition-colors"
           >
-            {k.klecks}
+            <Klecks farbe={k.farbe} icon={seite(k.to).icon} variante={i} />
             <span>
               <span className="block font-display text-xl font-semibold group-hover:text-red-600 transition-colors">
                 {k.titel}
               </span>
               <span className="mt-1 block text-sm text-ink-muted">{k.satz}</span>
-              {k.status}
             </span>
             <CaretRight size={18} aria-hidden className="text-ink-muted sm:hidden" />
           </Link>
