@@ -4,7 +4,7 @@ import type { EChartsOption } from "echarts";
 import { ArrowRight, CaretRight, Coins } from "@phosphor-icons/react";
 import { EChart } from "@/components/EChart";
 import { ChartTable } from "@/components/ChartTable";
-import { useData, budgetYearSeries, adjustSeries, haushaltsvolumen, latestYear, topMovers } from "@/lib/data";
+import { useData, budgetYearSeries, adjustSeries, haushaltsvolumen, interneBuchungen, latestYear, topMovers } from "@/lib/data";
 import { seite } from "@/lib/seiten";
 import { buerger } from "@/lib/variante";
 import { useYearCtx } from "@/lib/year";
@@ -52,6 +52,7 @@ export function Home() {
     const ausgaben = budgetYearSeries(data, "A");
     const einnahmen = budgetYearSeries(data, "E");
     const volumen = haushaltsvolumen(data, y);
+    const intern = interneBuchungen(data, y);
 
     const ctx = data.context;
     // Basis = erstes Datenjahr: alle drei Reihen starten dort bei 100, sodass
@@ -183,6 +184,7 @@ export function Home() {
       ausgaben: ausgaben.ansatz[i] ?? 0,
       einnahmen: einnahmen.ansatz[i] ?? 0,
       volumen,
+      intern,
       pop,
       basis,
       popGrowth: pop && popFirst ? pop / popFirst - 1 : null,
@@ -243,6 +245,28 @@ export function Home() {
         />
       </section>
 
+      {/* Die Fußnote zu den Kennzahlen: was das Volumen von den Zahlen der
+          Diagramme trennt, mit Betrag je Art. Direkt darunter, nicht weiter
+          unten im Text, weil sie zu genau diesen vier Zahlen gehört. */}
+      <p className="-mt-8 max-w-3xl text-sm text-ink-muted">
+        Im Haushaltsvolumen enthalten sind{" "}
+        {fmtEurShort(view.intern.verrechnung + view.intern.zufuehrung + view.intern.ruecklagen + view.intern.sonstige)}{" "}
+        <Term name="interne-verrechnung">interne Buchungen</Term>
+        {": "}
+        {[
+          [view.intern.verrechnung, "innere Verrechnungen zwischen Ämtern und Einrichtungen"],
+          [view.intern.zufuehrung, "Zuführungen zwischen den beiden Haushalten"],
+          [view.intern.ruecklagen, "Rücklagen und Reserve"],
+          [view.intern.sonstige, "weitere technische Buchungen"],
+        ]
+          .filter(([betrag]) => (betrag as number) > 0)
+          .map(([betrag, name]) => `${name} (${fmtEurShort(betrag as number)})`)
+          .join(", ")}
+        . Ohne sie gibt Moosburg {view.y} {fmtEurShort(view.ausgaben)} aus und nimmt{" "}
+        {fmtEurShort(view.einnahmen)} ein. Mit diesen beiden Zahlen rechnen die Darstellungen hier, auch
+        der Betrag je Einwohner.
+      </p>
+
       <section className="max-w-2xl space-y-3">
         <h2 className="font-display text-2xl font-bold">Zwei Haushalte, zwei Logiken</h2>
         <p className="text-ink-soft">
@@ -255,18 +279,6 @@ export function Home() {
         <p className="text-ink-soft">
           Der laufende Betrieb wächst stetig, Investitionen schwanken stark. Aussagekräftig ist
           deshalb erst die Reihe über mehrere Jahre.
-        </p>
-        <p className="text-ink-soft">
-          Im Haushaltsvolumen stecken Beträge, die die Stadt nur intern verrechnet oder zwischen
-          beiden Haushalten verschiebt. Ohne sie gibt Moosburg {view.y} {fmtEurShort(view.ausgaben)} aus
-          und nimmt {fmtEurShort(view.einnahmen)} ein
-          {view.einnahmen !== view.ausgaben && (
-            <>
-              ; der Unterschied von {fmtEurShort(Math.abs(view.einnahmen - view.ausgaben))}{" "}
-              {view.einnahmen > view.ausgaben ? "geht in Rücklagen und Reserve" : "kommt aus den Rücklagen"}
-            </>
-          )}
-          . Mit diesen Zahlen rechnen die Darstellungen hier.
         </p>
       </section>
 

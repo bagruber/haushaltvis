@@ -427,6 +427,34 @@ export function haushaltsvolumen(data: Data, year: number): Record<Haushalt, num
   return out;
 }
 
+/**
+ * Was im Haushaltsvolumen steckt und in den Auswertungen fehlt, nach Art, auf
+ * der Ausgabenseite. Die Summe ist der Abstand zwischen dem Volumen und den
+ * Ausgaben ohne Internes; die Startseite nennt sie in der Fußnote zu den
+ * Kennzahlen, damit die Zahl aus der Satzung und die Zahl der Diagramme
+ * nebeneinander nachvollziehbar bleiben.
+ */
+export function interneBuchungen(data: Data, year: number) {
+  const out = { verrechnung: 0, zufuehrung: 0, ruecklagen: 0, sonstige: 0 };
+  for (const f of factsOfYear(data.budget, year)) {
+    const p = data.budget.posten[f.hhst_id];
+    if (!p || p.ea !== "A" || f.ansatz == null || !isInternal(p)) continue;
+    const t = `${p.grz_text ?? ""} ${p.kontotext ?? ""}`.toLowerCase();
+    // Reihenfolge zählt. „Zuführung zum Verwaltungshaushalt (ohne
+    // Sonderrücklagen)“ ist eine Verschiebung zwischen den Haushalten, obwohl
+    // das Wort Rücklage darin steht; „Zuführung an Rücklagen“ ist eine Rücklage.
+    const art = t.includes("zuführung") && /verwaltungs|vermögens/.test(t)
+      ? "zufuehrung"
+      : /rücklage|deckungsreserve/.test(t)
+        ? "ruecklagen"
+        : /^(169|679)/.test(p.grz) || t.includes("innere verrechnung")
+          ? "verrechnung"
+          : "sonstige";
+    out[art] += f.ansatz;
+  }
+  return out;
+}
+
 /** Ausgaben minus Einnahmen — the share the general budget has to carry. */
 export function netSeries(ausgaben: YearSeries, einnahmen: YearSeries): YearSeries {
   const sub = (a: (number | null)[], e: (number | null)[]) =>

@@ -11,6 +11,7 @@ import {
   budgetYearSeries,
   einrichtungSeries,
   haushaltsvolumen,
+  interneBuchungen,
   topMovers,
   totals,
   expenseShareByPrimaryTheme,
@@ -413,6 +414,34 @@ describe("Haushaltsvolumen und bereinigte Summen (Startseite)", () => {
       const aus = haushaltsvolumen(data, y);
       expect(aus.verwaltung, `Verwaltungshaushalt ${y}`).toBeCloseTo(ein.verwaltung, 0);
       expect(aus.vermoegen, `Vermögenshaushalt ${y}`).toBeCloseTo(ein.vermoegen, 0);
+    }
+  });
+
+  it("die Fußnote geht auf: Volumen minus interne Buchungen sind die Ausgaben der Diagramme", () => {
+    const ausgaben = budgetYearSeries(data, "A").ansatz;
+    for (const y of jahre) {
+      const v = haushaltsvolumen(data, y);
+      const i = interneBuchungen(data, y);
+      const intern = i.verrechnung + i.zufuehrung + i.ruecklagen + i.sonstige;
+      const rest = v.verwaltung + v.vermoegen - intern;
+      expect(Math.abs(rest - (ausgaben[data.budget.meta.years.indexOf(y)] ?? 0)), `Jahr ${y}`).toBeLessThan(5);
+    }
+  });
+
+  // Was der Verwaltungshaushalt dem Vermögenshaushalt zuführt oder umgekehrt,
+  // steht auf der anderen Seite in gleicher Höhe als Einnahme. Landet es unter
+  // den Rücklagen, weil im Text „Sonderrücklagen“ vorkommt, geht das nicht auf.
+  it("Zuführungen zwischen den Haushalten sind keine Rücklagen", () => {
+    for (const y of jahre) {
+      let einnahme = 0;
+      for (const f of factsOfYear(data.budget, y)) {
+        const p = data.budget.posten[f.hhst_id];
+        if (!p || p.ea !== "E" || f.ansatz == null) continue;
+        const t = `${p.grz_text ?? ""} ${p.kontotext ?? ""}`.toLowerCase();
+        if (t.includes("zuführung") && /verwaltungs|vermögens/.test(t)) einnahme += f.ansatz;
+      }
+      // 2022 weichen beide Seiten im Plan um 100 € voneinander ab; das steht so in der Quelle.
+      expect(Math.abs(interneBuchungen(data, y).zufuehrung - einnahme), `Jahr ${y}`).toBeLessThan(1000);
     }
   });
 
