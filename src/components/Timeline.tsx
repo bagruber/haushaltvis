@@ -4,11 +4,11 @@ import { EChart } from "./EChart";
 import { ChartTable } from "./ChartTable";
 import { DiagrammLegende, type LegendenEintrag, type LegendenForm } from "./DiagrammLegende";
 import { Term } from "./Term";
-import { adjustSeries, netSeries, preisText, type Context, type EA, type TimeMode, type YearSeries, type Zwischen } from "@/lib/data";
+import { adjustSeries, istOderPlanReihe, netSeries, preisText, type Context, type EA, type TimeMode, type YearSeries, type Zwischen } from "@/lib/data";
 import { useBreit, type Notiz } from "@/lib/notiz";
 import { SERIEN, useAnsichtAbweichung, useSerien, type SerieKey } from "@/lib/teilen";
 import { PLAN_COLOR } from "@/lib/marke.mjs";
-import { entwurfBalken } from "@/lib/charts";
+import { istPlanBalken } from "@/lib/charts";
 import { fmtEur, fmtEurShort, fmtEurFine, fmtPct } from "@/lib/format";
 
 /** Plan is drawn in a neutral tone so it never competes with the Ist colour. */
@@ -275,16 +275,21 @@ export function Timeline({ laufend, invest, einnahmen, mode, context, baseYear, 
       });
     }
     if (iv) {
+      // Investitionen als das, was ausgegeben wurde. Der Ansatz taugt hier nicht
+      // als Hauptwert: Was nicht gebaut wird, steht im nächsten Jahr wieder im
+      // Plan. Nur ohne Jahresabschluss steht der Ansatz, als Plan kenntlich.
+      const ivWerte = istOderPlanReihe(iv);
+      const ivOffen = new Set(lf.years.filter((y, i) => iv.ergebnis[i] == null || iv.provisional.has(y)));
       bausteine.push({
         key: "invest",
         name: "Investitionen",
         form: "balken",
         farbe: INVEST_COLOR,
-        werte: iv.ansatz,
+        werte: ivWerte,
         serie: {
           name: "Investitionen",
           type: "bar",
-          data: entwurfBalken(iv.ansatz, lf.years, lf.entwurf),
+          data: istPlanBalken(ivWerte, lf.years, ivOffen, lf.entwurf, INVEST_COLOR),
           barWidth: "40%",
           itemStyle: { color: INVEST_COLOR, opacity: 0.85 },
         },

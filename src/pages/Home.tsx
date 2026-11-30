@@ -4,7 +4,17 @@ import type { EChartsOption } from "echarts";
 import { ArrowRight, CaretRight, Coins } from "@phosphor-icons/react";
 import { EChart } from "@/components/EChart";
 import { ChartTable } from "@/components/ChartTable";
-import { useData, budgetYearSeries, adjustSeries, haushaltsvolumen, interneBuchungen, latestYear, topMovers } from "@/lib/data";
+import {
+  useData,
+  budgetYearSeries,
+  adjustSeries,
+  haushaltsvolumen,
+  interneBuchungen,
+  istOderPlanReihe,
+  latestYear,
+  planJahre,
+  topMovers,
+} from "@/lib/data";
 import { seite } from "@/lib/seiten";
 import { buerger } from "@/lib/variante";
 import { useYearCtx } from "@/lib/year";
@@ -26,7 +36,7 @@ import { useNummern } from "@/lib/nummern";
 import { useBreit } from "@/lib/notiz";
 import { useTeilScroll } from "@/lib/teilen";
 import { fmtEur, fmtEurShort } from "@/lib/format";
-import { entwurfBalken, jahresAchse, jahrText } from "@/lib/charts";
+import { istPlanBalken, jahresAchse, jahrText } from "@/lib/charts";
 
 const VERWALTUNG = "#8a7a5c";
 const VERMOEGEN = "#c8102e";
@@ -74,7 +84,13 @@ export function Home() {
     // Handwritten note on the year with the highest Ansatz, computed, never fixed.
     // A draft is not an Ansatz yet and does not compete.
     const entwurf = data.budget.meta.entwurf?.jahr;
-    const summen = years.map((_, k) => (vwh.ansatz[k] ?? 0) + (vmh.ansatz[k] ?? 0));
+    // Die Verläufe zeigen, was ausgegeben wurde: das Ergebnis der Jahresrechnung,
+    // und nur für Jahre ohne Abschluss den Ansatz. Gerade bei Investitionen
+    // liegen beide weit auseinander, weil nicht Gebautes ins nächste Jahr wandert.
+    const offen = planJahre(data);
+    const vwhWerte = istOderPlanReihe(vwh);
+    const vmhWerte = istOderPlanReihe(vmh);
+    const summen = years.map((_, k) => (vwhWerte[k] ?? 0) + (vmhWerte[k] ?? 0));
     const hoechstes = summen.indexOf(Math.max(...summen.filter((_, k) => years[k] !== entwurf)));
 
     // Chart 1 — the two budgets side by side over time.
@@ -93,14 +109,14 @@ export function Home() {
           name: "Laufender Betrieb (Verwaltungshaushalt)",
           type: "bar",
           stack: "h",
-          data: entwurfBalken(vwh.ansatz, years, entwurf),
+          data: istPlanBalken(vwhWerte, years, offen, entwurf, VERWALTUNG),
           itemStyle: { color: VERWALTUNG },
         },
         {
           name: "Investitionen (Vermögenshaushalt)",
           type: "bar",
           stack: "h",
-          data: entwurfBalken(vmh.ansatz, years, entwurf),
+          data: istPlanBalken(vmhWerte, years, offen, entwurf, VERMOEGEN),
           itemStyle: { color: VERMOEGEN },
         },
       ],
@@ -110,10 +126,11 @@ export function Home() {
     // absolute → per inhabitant (removes population growth) → real (removes
     // inflation on top). Euro levels differ by ~4 orders of magnitude, so an
     // index is the only way to read the three against each other.
-    const idxAbs = index(ausgaben.ansatz);
-    const idxPk = index(proKopf.ansatz);
-    const idxReal = index(proKopfReal.ansatz);
-    const euroOf = { abs: ausgaben.ansatz, pk: proKopf.ansatz, real: proKopfReal.ansatz };
+    const reihen = { abs: istOderPlanReihe(ausgaben), pk: istOderPlanReihe(proKopf), real: istOderPlanReihe(proKopfReal) };
+    const idxAbs = index(reihen.abs);
+    const idxPk = index(reihen.pk);
+    const idxReal = index(reihen.real);
+    const euroOf = reihen;
 
     const proKopfOpt: EChartsOption = {
       tooltip: {
@@ -180,7 +197,10 @@ export function Home() {
     return {
       y,
       years,
-      notiz: breit ? { text: "höchster Ansatz", x: String(years[hoechstes]), y: summen[hoechstes] } : undefined,
+      notiz: breit ? { text: "höchster Stand", x: String(years[hoechstes]), y: summen[hoechstes] } : undefined,
+      offen,
+      offenText: [...offen].filter((j) => j !== entwurf).sort().join(" und "),
+      werte: { vwh: vwhWerte, vmh: vmhWerte, ...reihen },
       ausgaben: ausgaben.ansatz[i] ?? 0,
       einnahmen: einnahmen.ansatz[i] ?? 0,
       volumen,
@@ -317,7 +337,9 @@ export function Home() {
             Der Haushalt über die Jahre
             <AbschnittLink pfad="/ueberblick/verlauf" titel="Der Haushalt über die Jahre" />
           </h2>
-          <span className="text-xs text-ink-muted">Ausgaben-Ansätze, ohne interne Verrechnungen</span>
+          <span className="text-xs text-ink-muted">
+            Ausgaben laut Jahresrechnung, {view.offenText}: Plan · ohne interne Verrechnungen
+          </span>
         </div>
         <EChart
           option={view.haushalte}
@@ -329,9 +351,9 @@ export function Home() {
           summary="Jahreswerte als Tabelle"
           columns={["Jahr", "Laufender Betrieb", "Investitionen"]}
           rows={view.years.map((y, i) => [
-            jahrText(y, data!.budget.meta.entwurf?.jahr),
-            view.series.vwh.ansatz[i] ? fmtEur(view.series.vwh.ansatz[i]!) : "-",
-            view.series.vmh.ansatz[i] ? fmtEur(view.series.vmh.ansatz[i]!) : "-",
+            jahrText(y, data!.budget.meta.entwurf?.jahr) + (view.offen.has(y) && y !== data!.budget.meta.entwurf?.jahr ? " (Plan)" : ""),
+            view.werte.vwh[i] ? fmtEur(view.werte.vwh[i]!) : "-",
+            view.werte.vmh[i] ? fmtEur(view.werte.vmh[i]!) : "-",
           ])}
         />
       </section>
@@ -378,13 +400,14 @@ export function Home() {
           summary="Jahreswerte als Tabelle"
           columns={["Jahr", "Ausgaben insgesamt", "je Einwohner", "je Einwohner, real"]}
           rows={view.years.map((y, i) => [
-            jahrText(y, data!.budget.meta.entwurf?.jahr),
-            view.series.ausgaben.ansatz[i] ? fmtEur(view.series.ausgaben.ansatz[i]!) : "-",
-            view.series.proKopf.ansatz[i] ? fmtEur(Math.round(view.series.proKopf.ansatz[i]!)) : "-",
-            view.series.proKopfReal.ansatz[i] ? fmtEur(Math.round(view.series.proKopfReal.ansatz[i]!)) : "-",
+            jahrText(y, data!.budget.meta.entwurf?.jahr) + (view.offen.has(y) && y !== data!.budget.meta.entwurf?.jahr ? " (Plan)" : ""),
+            view.werte.abs[i] ? fmtEur(view.werte.abs[i]!) : "-",
+            view.werte.pk[i] ? fmtEur(Math.round(view.werte.pk[i]!)) : "-",
+            view.werte.real[i] ? fmtEur(Math.round(view.werte.real[i]!)) : "-",
           ])}
         />
         <p className="text-xs text-ink-muted">
+          Ausgaben laut Jahresrechnung, {view.offenText}: Plan.
           Einwohnerzahlen: GENESIS-Online, Stand jeweils 31.12. des Vorjahres.
           Preisentwicklung: Verbraucherpreisindex Deutschland, umbasiert auf {view.basis}.
         </p>

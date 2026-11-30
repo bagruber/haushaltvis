@@ -12,6 +12,10 @@ import {
   einrichtungSeries,
   haushaltsvolumen,
   interneBuchungen,
+  investmentProjects,
+  investmentStacked,
+  istOderPlan,
+  planJahre,
   topMovers,
   totals,
   expenseShareByPrimaryTheme,
@@ -463,6 +467,65 @@ describe("Haushaltsvolumen und bereinigte Summen (Startseite)", () => {
         }
       }
       expect(Math.abs((einnahmen[i] ?? 0) - (ausgaben[i] ?? 0) - ruecklagen), `Jahr ${y}`).toBeLessThan(5);
+    }
+  });
+});
+
+describe("Investitionen: Ergebnis statt Ansatz", () => {
+  const offen = planJahre(data);
+  const jahr = Math.max(...beschlossen.meta.years);
+  const projekte = investmentProjects(data, jahr);
+
+  it("offen sind nur Jahre ohne Jahresabschluss", () => {
+    for (const f of data.budget.facts) {
+      if (f.ergebnis != null && !f.provisional) expect(offen.has(f.year), `Jahr ${f.year}`).toBe(false);
+    }
+    expect(offen.has(jahr)).toBe(true);
+  });
+
+  it("istOderPlan nimmt das Ergebnis, sobald das Jahr abgeschlossen ist", () => {
+    const basis = { hhst_id: "x", year: 2020 };
+    expect(istOderPlan({ ...basis, ansatz: 100, ergebnis: 40, provisional: false })).toBe(40);
+    expect(istOderPlan({ ...basis, ansatz: 100, ergebnis: 40, provisional: true })).toBe(100);
+    expect(istOderPlan({ ...basis, ansatz: 100, ergebnis: null, provisional: true })).toBe(100);
+    expect(istOderPlan({ ...basis, ansatz: 100, ergebnis: 0, provisional: false })).toBe(0);
+  });
+
+  it("jedes Vorhaben: ausgegeben plus geplant ist die Summe, und die Laufzeit stimmt dazu", () => {
+    for (const p of projekte) {
+      expect(Math.abs(p.ist + p.plan - p.total), p.label).toBeLessThanOrEqual(2);
+      expect(p.years.length, p.label).toBeGreaterThan(0);
+    }
+  });
+
+  // Der Fehler, um den es ging: Am Hallenbad standen in den Plänen der Jahre
+  // zusammen rund 31 Mio. €, ausgegeben wurden rund 16.
+  it("das Hallenbad zählt mit dem Ausgegebenen, nicht mit der Summe der Pläne", () => {
+    const bad = projekte.find((p) => p.label === "Hallenbad")!;
+    expect(bad.ist).toBeLessThan(bad.geplant * 0.7);
+    let ergebnis = 0;
+    for (const f of data.budget.facts) {
+      const p = data.budget.posten[f.hhst_id];
+      if (p?.glz === bad.glz && p.ea === "A" && p.haushalt === "vermoegen" && p.grz[0] === "9" && !isInternal(p)) {
+        if (f.ergebnis != null && !f.provisional) ergebnis += f.ergebnis;
+      }
+    }
+    expect(Math.abs(bad.ist - ergebnis)).toBeLessThan(2);
+  });
+
+  it("der gestapelte Verlauf trägt in abgeschlossenen Jahren die Summe der Ergebnisse", () => {
+    const st = investmentStacked(data, 12);
+    for (const [i, y] of st.years.entries()) {
+      if (offen.has(y)) continue;
+      const summe = st.series.reduce((sum, r) => sum + (r.data[i] ?? 0), 0);
+      let ergebnis = 0;
+      for (const f of factsOfYear(data.budget, y)) {
+        const p = data.budget.posten[f.hhst_id];
+        if (p && p.ea === "A" && p.haushalt === "vermoegen" && p.grz[0] === "9" && !isInternal(p) && f.ergebnis != null) ergebnis += f.ergebnis;
+      }
+      // Tilgung und Rücklagen (isFinancing) zählen im Verlauf nicht mit, deshalb nur eine Obergrenze.
+      expect(summe, `Jahr ${y}`).toBeLessThanOrEqual(ergebnis + 50);
+      expect(summe, `Jahr ${y}`).toBeGreaterThan(0);
     }
   });
 });

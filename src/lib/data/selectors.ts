@@ -1,4 +1,4 @@
-import type { Budget, Data, Posten, EA, Haushalt, ThemeTag, BudgetEvent, EventScope, Context, Zwischenstand } from "./types";
+import type { Budget, Data, Fact, Posten, EA, Haushalt, ThemeTag, BudgetEvent, EventScope, Context, Zwischenstand } from "./types";
 import type { Icon } from "@phosphor-icons/react";
 import { SquaresFour, TrayArrowDown } from "@phosphor-icons/react";
 import { einzelplanKategorie } from "../kategorien";
@@ -1274,6 +1274,34 @@ function fundingKind(grz: string): FundingKind {
 }
 
 export type Funding = Record<FundingKind, number>;
+
+/** Das Jahr dieser Zeile ist abgeschlossen: Es gibt ein Ergebnis, und es ist endgültig. */
+const abgeschlossen = (f: Fact) => f.ergebnis != null && !f.provisional;
+
+/**
+ * Der Betrag, der in einem Jahr tatsächlich galt: das Ergebnis der
+ * Jahresrechnung, sobald das Jahr abgeschlossen ist, sonst der Ansatz.
+ *
+ * Bei Investitionen ist das der einzige Wert, der sich über Jahre addieren
+ * lässt. Was in einem Jahr nicht gebaut wird, steht im nächsten wieder im
+ * Ansatz; die Summe der Ansätze zählt dasselbe Geld mehrfach. Am Hallenbad
+ * standen 2016 bis 2025 zusammen 31 Mio. € in den Plänen, ausgegeben wurden 16.
+ */
+export function istOderPlan(f: Fact): number | null {
+  return abgeschlossen(f) ? f.ergebnis : f.ansatz;
+}
+
+/** Jahre ohne Jahresabschluss: dort steht der Ansatz, und die Oberfläche sagt es. */
+export function planJahre(data: Data): Set<number> {
+  const offen = new Set(data.budget.meta.years);
+  for (const f of data.budget.facts) if (abgeschlossen(f)) offen.delete(f.year);
+  return offen;
+}
+
+/** Ergebnis, wo es eines gibt, sonst der Ansatz: eine Reihe aus dem, was galt. */
+export function istOderPlanReihe(s: YearSeries): (number | null)[] {
+  return s.years.map((y, i) => (s.ergebnis[i] != null && !s.provisional.has(y) ? s.ergebnis[i] : s.ansatz[i]));
+}
 const emptyFunding = (): Funding => ({ foerderung: 0, beitraege: 0, verkauf: 0, sonstige: 0 });
 
 export interface InvestProject {
@@ -1289,10 +1317,20 @@ export interface InvestProject {
   offenEnde: boolean;
   /** budgeted in nearly every year — a standing line, not a single project */
   daueransatz: boolean;
-  /** gross investment over all years, and in the selected year */
+  /**
+   * Gross investment over all years, and in the selected year: Ergebnis in
+   * abgeschlossenen Jahren, Ansatz in offenen (istOderPlan). `ist` und `plan`
+   * sind die beiden Teile von `total`, `geplant` die Summe der Ansätze der
+   * abgeschlossenen Jahre, zum Vergleich mit `ist`.
+   */
   total: number;
+  ist: number;
+  plan: number;
+  geplant: number;
   imJahr: number;
   funding: Funding;
+  /** nur aus abgeschlossenen Jahren, passend zu `ist` */
+  fundingIst: Funding;
   fundingImJahr: Funding;
   /** total minus all counter-financing */
   eigenanteil: number;
@@ -1315,7 +1353,11 @@ export function investmentProjects(data: Data, year: number): InvestProject[] {
     label: string;
     einzelplan: string;
     byYear: Map<number, number>;
+    ist: number;
+    plan: number;
+    geplant: number;
     funding: Funding;
+    fundingIst: Funding;
     fundingImJahr: Funding;
   }
   const acc = new Map<string, Acc>();
@@ -1326,7 +1368,11 @@ export function investmentProjects(data: Data, year: number): InvestProject[] {
         label: (p.glz_text ?? p.glz).replace(/\s+/g, " ").trim(),
         einzelplan: p.einzelplan,
         byYear: new Map(),
+        ist: 0,
+        plan: 0,
+        geplant: 0,
         funding: emptyFunding(),
+        fundingIst: emptyFunding(),
         fundingImJahr: emptyFunding(),
       };
       acc.set(p.glz, a);
@@ -1335,17 +1381,27 @@ export function investmentProjects(data: Data, year: number): InvestProject[] {
   };
 
   for (const f of data.budget.facts) {
-    if (f.ansatz == null || f.ansatz === 0) continue;
+    const wert = istOderPlan(f) ?? 0;
+    // Weder geplant noch gebucht: die Zeile trägt nichts zur Laufzeit bei.
+    if (!f.ansatz && !wert) continue;
     const p = data.budget.posten[f.hhst_id];
     if (!p || p.haushalt !== "vermoegen" || isInternal(p) || isFinancing(p)) continue;
+    const fertig = abgeschlossen(f);
     if (p.ea === "A" && p.grz[0] === "9") {
       const a = get(p);
-      a.byYear.set(f.year, (a.byYear.get(f.year) ?? 0) + f.ansatz);
+      a.byYear.set(f.year, (a.byYear.get(f.year) ?? 0) + wert);
+      if (fertig) {
+        a.ist += wert;
+        a.geplant += f.ansatz ?? 0;
+      } else {
+        a.plan += wert;
+      }
     } else if (p.ea === "E" && p.grz[0] === "3") {
       const a = get(p);
       const kind = fundingKind(p.grz);
-      a.funding[kind] += f.ansatz;
-      if (f.year === year) a.fundingImJahr[kind] += f.ansatz;
+      a.funding[kind] += wert;
+      if (fertig) a.fundingIst[kind] += wert;
+      if (f.year === year) a.fundingImJahr[kind] += wert;
     }
   }
 
@@ -1368,8 +1424,12 @@ export function investmentProjects(data: Data, year: number): InvestProject[] {
       offenEnde: ys[ys.length - 1] === lastYear,
       daueransatz: ys.length >= years.length - 1,
       total: Math.round(total),
+      ist: Math.round(a.ist),
+      plan: Math.round(a.plan),
+      geplant: Math.round(a.geplant),
       imJahr: Math.round(imJahr),
       funding: a.funding,
+      fundingIst: a.fundingIst,
       fundingImJahr: a.fundingImJahr,
       eigenanteil: Math.round(total - sum(a.funding)),
       eigenanteilImJahr: Math.round(imJahr - sum(a.fundingImJahr)),
@@ -1396,7 +1456,8 @@ export interface InvestmentStacked {
 }
 
 /**
- * Investment (Vermögenshaushalt, HG 9) per year, stacked by Einzelplan. The
+ * Investment (Vermögenshaushalt, HG 9) per year, stacked by Einzelplan:
+ * Ergebnis in abgeschlossenen Jahren, Ansatz in offenen (istOderPlan). The
  * biggest single Vorhaben get their own shade of the Einzelplan colour; the rest
  * of each Einzelplan is pooled into "Sonstige · <Einzelplan>". Grouping stays
  * kameral (not thematic) so the stack is a true partition of the total.
@@ -1406,12 +1467,13 @@ export function investmentStacked(data: Data, topN = 12): InvestmentStacked {
   const items = new Map<string, { label: string; ep: string; year: Map<number, number>; total: number }>();
 
   for (const f of data.budget.facts) {
-    if (f.ansatz == null) continue;
+    const wert = istOderPlan(f);
+    if (wert == null) continue;
     const p = data.budget.posten[f.hhst_id];
     if (!p || p.haushalt !== "vermoegen" || isInternal(p) || isFinancing(p) || p.grz[0] !== "9") continue;
     const it = items.get(p.glz) ?? { label: (p.glz_text ?? p.glz).replace(/\s+/g, " ").trim(), ep: p.einzelplan, year: new Map(), total: 0 };
-    it.year.set(f.year, (it.year.get(f.year) ?? 0) + f.ansatz);
-    it.total += f.ansatz;
+    it.year.set(f.year, (it.year.get(f.year) ?? 0) + wert);
+    it.total += wert;
     items.set(p.glz, it);
   }
 

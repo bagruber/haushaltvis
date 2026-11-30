@@ -7,6 +7,7 @@ import {
   investmentProjects,
   investmentStacked,
   latestYear,
+  planJahre,
   FUNDING_LABEL,
   FUNDING_COLOR,
   type FundingKind,
@@ -70,6 +71,11 @@ export function Investitionen() {
     if (!data) return null;
     const y = selYear ?? latestYear(data.budget);
     const projects = investmentProjects(data, y);
+    // Jahre ohne Jahresabschluss: dort steht der Ansatz, überall sonst das Ergebnis.
+    const offen = planJahre(data);
+    const jahrOffen = offen.has(y);
+    const offenText = [...offen].sort().join(" und ");
+    const letztesIst = Math.max(...data.budget.meta.years.filter((yy) => !offen.has(yy)));
 
     const imJahr = projects.filter((p) => p.imJahr > 0).sort((a, b) => b.imJahr - a.imJahr);
     const top = imJahr.slice(0, TOP_JAHR);
@@ -97,14 +103,14 @@ export function Investitionen() {
           type: "bar" as const,
           stack: "x",
           data: cov.map((c) => Math.round(c.parts[k])),
-          itemStyle: { color: FUNDING_COLOR[k] },
+          itemStyle: { color: FUNDING_COLOR[k], opacity: jahrOffen ? 0.6 : 1 },
         })),
         {
           name: "Eigenanteil der Stadt",
           type: "bar" as const,
           stack: "x",
           data: cov.map((c) => Math.round(c.eigen)),
-          itemStyle: { color: EIGEN_COLOR },
+          itemStyle: { color: EIGEN_COLOR, opacity: jahrOffen ? 0.6 : 1 },
         },
       ],
     };
@@ -130,7 +136,21 @@ export function Investitionen() {
       grid: { left: 8, right: 16, top: 12, bottom: 56, containLabel: true },
       xAxis: jahresAchse(stacked.years, data.budget.meta.entwurf?.jahr, breit, { boundaryGap: false }),
       yAxis: { type: "value", axisLabel: { formatter: (v: number) => fmtEurShort(v) } },
-      series: stacked.series.map((s) => ({
+      series: stacked.series.map((s, nr) => ({
+        // Das offene Jahr ist ein Plan und kein Ergebnis: die Fläche dorthin ist hinterlegt und beschriftet.
+        ...(nr === 0 && stacked.years.some((yy) => offen.has(yy))
+          ? {
+              markArea: {
+                silent: true,
+                itemStyle: { color: "rgba(28,28,28,0.06)" },
+                label: { show: true, position: "insideTop" as const, color: "#55524b", fontSize: 12, formatter: "Plan" },
+                data: [[
+                  { xAxis: String(stacked.years.filter((yy) => offen.has(yy))[0] - 1) },
+                  { xAxis: String(stacked.years[stacked.years.length - 1]) },
+                ]] as [{ xAxis: string }, { xAxis: string }][],
+              },
+            }
+          : {}),
         name: s.name,
         type: "line" as const,
         stack: "inv",
@@ -144,11 +164,15 @@ export function Investitionen() {
     };
     const stackedTotals = stacked.years.map((_, i) => stacked.series.reduce((s, x) => s + (x.data[i] ?? 0), 0));
 
-    const vorhaben = projects.filter((p) => !p.daueransatz).slice(0, 20);
-    const dauer = projects.filter((p) => p.daueransatz);
+    // Nach dem Ausgegebenen geordnet, wie die Zahl, die rechts steht. Die Projekte selbst kommen nach
+    // Ausgegebenem plus Geplantem sortiert herein, damit neue Vorhaben im Balkendiagramm des Jahres oben stehen.
+    const nachIst = (a: InvestProject, b: InvestProject) => b.ist - a.ist;
+    const vorhaben = projects.filter((p) => !p.daueransatz).sort(nachIst).slice(0, 20);
+    const dauer = projects.filter((p) => p.daueransatz).sort(nachIst);
 
     return {
       y, projects, imJahr, top, cov, jahrOpt, totalJahr, covJahr, stackedOpt, stackedYears: stacked.years, stackedTotals, vorhaben, dauer,
+      offen, jahrOffen, offenText, letztesIst,
       dupVorhaben: doppelte(vorhaben.map((p) => p.label)),
       dupDauer: doppelte(dauer.map((p) => p.label)),
     };
@@ -186,11 +210,17 @@ export function Investitionen() {
           Sie stehen im <Term name="vermoegenshaushalt">Vermögenshaushalt</Term>. Jedes Vorhaben
           erscheint hier als Ganzes, mit Laufzeit und Eigenanteil der Stadt.
         </p>
+        <p className="text-ink-soft">
+          Bis {view.letztesIst} stehen hier die Beträge, die laut Jahresrechnung tatsächlich
+          ausgegeben wurden. Für {view.offenText} gibt es erst den Plan. Die Pläne der einzelnen Jahre
+          lassen sich nicht zusammenzählen: Was in einem Jahr nicht gebaut wird, steht im nächsten
+          wieder im Plan.
+        </p>
       </header>
 
       <section className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4 border-y border-ink-line py-6">
         {[
-          [`Investitionen ${y}`, fmtEurShort(totalJahr), `${view.imJahr.length} Vorhaben`],
+          [`Investitionen ${y}`, fmtEurShort(totalJahr), `${view.imJahr.length} Vorhaben, ${view.jahrOffen ? "geplant" : "ausgegeben"}`],
           ["Gegenfinanziert", fmtEurShort(gegenfinanziert), `${Math.round((gegenfinanziert / (totalJahr || 1)) * 100)} % der Kosten`],
           ["Eigenanteil der Stadt", fmtEurShort(covJahr.eigen), "aus Steuern und Krediten"],
           ["Davon Förderung", fmtEurShort(covJahr.parts.foerderung), "Zuweisungen und Zuschüsse"],
@@ -205,7 +235,10 @@ export function Investitionen() {
             Wer {y} bezahlt
             <AbschnittLink pfad="/erkunden/investitionen/wer-bezahlt" titel={`Wer ${y} bezahlt`} />
           </h2>
-          <span className="text-xs text-ink-muted">Klick öffnet die Einrichtung</span>
+          <span className="text-xs text-ink-muted">
+            {view.jahrOffen ? "Plan, das Jahr ist nicht abgeschlossen" : "Ergebnis der Jahresrechnung"} · Klick öffnet
+            die Einrichtung
+          </span>
         </div>
         <p className="max-w-2xl text-ink-soft">
           Jeder Balken ist ein Vorhaben, aufgeteilt nach Herkunft des Geldes: <b>Förderung</b> von
@@ -238,15 +271,36 @@ export function Investitionen() {
             Vorhaben über ihre ganze Laufzeit
             <AbschnittLink pfad="/erkunden/investitionen/vorhaben" titel={"Vorhaben über ihre ganze Laufzeit"} />
           </h2>
-          <span className="text-xs text-ink-muted">Summe aller Jahre, größte zuerst</span>
+          <span className="text-xs text-ink-muted">tatsächlich ausgegeben, größte zuerst</span>
         </div>
         <p className="max-w-2xl text-ink-soft">
-          Die Laufzeit sind die Jahre mit Ansatz. Vorhaben am Anfang ({view.stackedYears[0]}) oder
-          Ende ({view.stackedYears[view.stackedYears.length - 1]}) der Datenreihe gelten als offen.
+          Die Laufzeit sind die Jahre, in denen für ein Vorhaben Geld geplant oder ausgegeben wurde.
+          Vorhaben am Anfang ({view.stackedYears[0]}) oder Ende (
+          {view.stackedYears[view.stackedYears.length - 1]}) der Datenreihe gelten als offen.
         </p>
+        <p className="max-w-2xl text-ink-soft">
+          Zwei Balken je Vorhaben, im selben Maßstab: oben, was es gekostet hat, darunter, was
+          andere dazu gezahlt haben. Ist der untere kürzer, trägt die Stadt den Rest; ist er länger,
+          hat das Vorhaben mehr eingebracht, als es gekostet hat.
+        </p>
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-soft" aria-label="Legende">
+          {[
+            [EIGEN_COLOR, "Kosten"],
+            ...KINDS.map((k) => [FUNDING_COLOR[k], FUNDING_LABEL[k]]),
+          ].map(([farbe, name]) => (
+            <li key={name} className="flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: farbe }} />
+              {name}
+            </li>
+          ))}
+        </ul>
         <ul>
           {view.vorhaben.map((p) => {
-            const c = coverage(p.total, p.funding);
+            // Das Geld von anderen aus denselben abgeschlossenen Jahren wie die Kosten.
+            const gedeckt = sumFunding(p.fundingIst);
+            const mass = Math.max(p.ist, gedeckt, 1);
+            const netto = gedeckt - p.ist;
+            const breite = (betrag: number) => `${(Math.max(0, betrag) / mass) * 100}%`;
             return (
               <li key={p.glz}>
                 <Link
@@ -258,30 +312,48 @@ export function Investitionen() {
                       <Nummer wert={p.glz} sichtbar={zeigen || view.dupVorhaben.has(p.label)} />
                       {p.label}
                     </span>
-                    <span className="font-display font-bold tabular-nums">{fmtEur(p.total)}</span>
+                    <span className="font-display font-bold tabular-nums">
+                      {fmtEur(p.ist)}{" "}
+                      <span className="font-sans text-xs font-normal text-ink-muted">ausgegeben</span>
+                    </span>
                   </div>
-                  <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-sm bg-cream-dark">
-                    {KINDS.map((k) =>
-                      c.parts[k] > 0 ? (
-                        <span key={k} style={{ width: `${(c.parts[k] / p.total) * 100}%`, background: FUNDING_COLOR[k] }} />
-                      ) : null,
-                    )}
-                    {c.eigen > 0 && <span style={{ width: `${(c.eigen / p.total) * 100}%`, background: EIGEN_COLOR }} />}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-ink-muted">
+                  {(p.ist > 0 || gedeckt > 0) && (
+                    <div className="mt-2 grid grid-cols-[6.5rem_1fr] items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+                      <span>Kosten</span>
+                      <span className="flex h-2 overflow-hidden rounded-sm bg-cream-dark">
+                        <span style={{ width: breite(p.ist), background: EIGEN_COLOR }} />
+                      </span>
+                      <span>von anderen</span>
+                      <span className="flex h-2 overflow-hidden rounded-sm bg-cream-dark">
+                        {[...KINDS, "sonstige" as const].map((k) =>
+                          p.fundingIst[k] > 0 ? (
+                            <span key={k} style={{ width: breite(p.fundingIst[k]), background: FUNDING_COLOR[k] }} />
+                          ) : null,
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 text-xs text-ink-muted">
                     <span>{spanLabel(p)}</span>
-                    <span>{p.years.length} {p.years.length === 1 ? "Jahr" : "Jahre"} mit Ansatz</span>
-                    {c.eigen > 0 && c.eigen < p.total && (
-                      <span>
-                        {Math.round((1 - c.eigen / p.total) * 100)} % von anderen bezahlt
+                    {p.ist > 0 && netto >= 0 && (
+                      <span className="text-ink-soft">
+                        trägt sich selbst, Überschuss {fmtEur(Math.round(netto))}
                       </span>
                     )}
-                    {c.eigen > 0 && <span>Eigenanteil {fmtEur(Math.round(c.eigen))}</span>}
-                    {c.ueberschuss > 0 && (
-                      <span className="text-ink-soft">
-                        trägt sich selbst, Überschuss{" "}
-                        {fmtEur(Math.round(c.ueberschuss))}
+                    {p.ist > 0 && netto < 0 && (
+                      <span>
+                        Eigenanteil der Stadt {fmtEur(Math.round(-netto))}
+                        {gedeckt > 0 && `, ${Math.round((gedeckt / p.ist) * 100)} % von anderen bezahlt`}
                       </span>
+                    )}
+                    {p.ist <= 0 && gedeckt <= 0 && <span>bisher nichts ausgegeben</span>}
+                    {p.plan > 0 && (
+                      <span>
+                        {view.offenText} geplant: {fmtEur(p.plan)}
+                      </span>
+                    )}
+                    {p.geplant - p.ist > 100000 && p.geplant > p.ist * 1.25 && (
+                      <span>in den Plänen dieser Jahre standen zusammen {fmtEur(p.geplant)}</span>
                     )}
                   </div>
                 </Link>
@@ -298,7 +370,7 @@ export function Investitionen() {
               Einrichtungen mit Investitionen in fast jedem Jahr
               <AbschnittLink pfad="/erkunden/investitionen/laufende-ansaetze" titel={"Einrichtungen mit Investitionen in fast jedem Jahr"} />
             </h2>
-            <span className="text-xs text-ink-muted">Summe aller Jahre, ohne Laufzeit</span>
+            <span className="text-xs text-ink-muted">tatsächlich ausgegeben, ohne Laufzeit</span>
           </div>
           <p className="max-w-2xl text-ink-soft">
             Bei diesen Einrichtungen steht in fast jedem Jahr ein Ansatz im Vermögenshaushalt. Darin
@@ -308,7 +380,7 @@ export function Investitionen() {
           <p className="max-w-2xl text-ink-soft">
             Der Haushalt führt sie unter der Einrichtung und nicht als eigenes Vorhaben. Anfang und
             Ende eines einzelnen Projekts lassen sich deshalb nicht ablesen, und die Liste nennt die
-            Summe über alle Jahre statt einer Laufzeit.
+            Summe der Ausgaben seit {view.stackedYears[0]} statt einer Laufzeit.
           </p>
           <ul>
             {view.dauer.map((p) => (
@@ -322,7 +394,11 @@ export function Investitionen() {
                     {p.label}
                   </span>
                   <span className="tabular-nums text-ink-soft">
-                    {fmtEur(p.total)} <span className="text-xs text-ink-muted">seit {p.first}</span>
+                    {fmtEur(p.ist)}{" "}
+                    <span className="text-xs text-ink-muted">
+                      ausgegeben seit {p.first}
+                      {p.plan > 0 && `, ${view.offenText} geplant: ${fmtEur(p.plan)}`}
+                    </span>
                   </span>
                 </Link>
               </li>
@@ -337,7 +413,9 @@ export function Investitionen() {
             Investitionen über die Jahre
             <AbschnittLink pfad="/erkunden/investitionen/verlauf" titel={"Investitionen über die Jahre"} />
           </h2>
-          <span className="text-xs text-ink-muted">Ansätze, gestapelt nach Einzelplan</span>
+          <span className="text-xs text-ink-muted">
+            Ergebnisse der Jahresrechnung, {view.offenText}: Plan · gestapelt nach Einzelplan
+          </span>
         </div>
         <EChart
           option={view.stackedOpt}
@@ -346,8 +424,11 @@ export function Investitionen() {
         />
         <ChartTable
           summary="Jahressummen als Tabelle"
-          columns={["Jahr", "Summe Investitionen (Ansatz)"]}
-          rows={view.stackedYears.map((yy, i) => [jahrText(yy, data!.budget.meta.entwurf?.jahr), fmtEur(view.stackedTotals[i])])}
+          columns={["Jahr", "Summe Investitionen"]}
+          rows={view.stackedYears.map((yy, i) => [
+            jahrText(yy, data!.budget.meta.entwurf?.jahr) + (view.offen.has(yy) ? " (Plan)" : ""),
+            fmtEur(view.stackedTotals[i]),
+          ])}
         />
       </section>
     </div>

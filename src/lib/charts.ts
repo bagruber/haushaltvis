@@ -45,6 +45,27 @@ export function sankeyTooltip(p: unknown): string {
 export const sankeyTooltipMitAnteil = (gesamt: number) => (p: unknown) => sankeyText(p, gesamt);
 
 /**
+ * Balken aus dem, was galt: Ergebnis in abgeschlossenen Jahren, Ansatz in
+ * offenen (die Werte kommen schon so herein, siehe istOderPlanReihe). Ein
+ * offenes Jahr steht heller und gestrichelt umrandet da: gestrichelt heißt in
+ * der App überall Plan. Die Schraffur bleibt dem Entwurf vorbehalten, der noch
+ * nicht einmal beschlossen ist.
+ */
+export function istPlanBalken(
+  werte: (number | null)[],
+  years: number[],
+  offen: Set<number>,
+  entwurf: number | undefined,
+  farbe: string,
+) {
+  return entwurfBalken(werte, years, entwurf).map((d, i) =>
+    typeof d === "number" && offen.has(years[i])
+      ? { value: d, itemStyle: { color: farbe, opacity: 0.4, borderColor: farbe, borderWidth: 1.5, borderType: "dashed" as const } }
+      : d,
+  );
+}
+
+/**
  * Balkenwerte, in denen der Balken des Entwurfsjahres schraffiert ist: Er
  * steht schon da, ist aber noch nicht beschlossen.
  */
