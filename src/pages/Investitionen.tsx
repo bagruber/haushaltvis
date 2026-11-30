@@ -24,7 +24,10 @@ import { jahresAchse, jahrText } from "@/lib/charts";
 import { useBreit } from "@/lib/notiz";
 
 const KINDS: FundingKind[] = ["foerderung", "beitraege", "verkauf"];
-const EIGEN_COLOR = "#c8102e";
+// Der Anteil der Stadt in ruhigem Dunkelgrau, das Geld von anderen in Farbe:
+// Rot lag vorher über fast jedem Balken und las sich wie eine Warnung, dabei
+// ist der Eigenanteil der Normalfall und die Gegenfinanzierung das Besondere.
+const EIGEN_COLOR = "#55524b";
 const TOP_JAHR = 14;
 
 const sumFunding = (f: Record<FundingKind, number>) =>
@@ -207,7 +210,7 @@ export function Investitionen() {
         <p className="max-w-2xl text-ink-soft">
           Jeder Balken ist ein Vorhaben, aufgeteilt nach Herkunft des Geldes: <b>Förderung</b> von
           Bund und Land, <b>Anliegerbeiträge</b> von Grundstückseigentümern, <b>Verkaufserlöse</b>{" "}
-          aus Grundstücken. Nur der rote Teil kommt aus Steuern und Krediten.
+          aus Grundstücken. Der graue Teil bleibt bei der Stadt und kommt aus Steuern und Krediten.
         </p>
         <EChart
           option={view.jahrOpt}
@@ -268,6 +271,11 @@ export function Investitionen() {
                   <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-ink-muted">
                     <span>{spanLabel(p)}</span>
                     <span>{p.years.length} {p.years.length === 1 ? "Jahr" : "Jahre"} mit Ansatz</span>
+                    {c.eigen > 0 && c.eigen < p.total && (
+                      <span>
+                        {Math.round((1 - c.eigen / p.total) * 100)} % von anderen bezahlt
+                      </span>
+                    )}
                     {c.eigen > 0 && <span>Eigenanteil {fmtEur(Math.round(c.eigen))}</span>}
                     {c.ueberschuss > 0 && (
                       <span className="text-ink-soft">
@@ -287,14 +295,20 @@ export function Investitionen() {
         <section id="laufende-ansaetze" className="scroll-mt-28 space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-line pb-2">
             <h2 className="flex flex-wrap items-baseline gap-2 font-display text-2xl font-bold">
-              Laufende Ansätze
-              <AbschnittLink pfad="/erkunden/investitionen/laufende-ansaetze" titel={"Laufende Ansätze"} />
+              Einrichtungen mit Investitionen in fast jedem Jahr
+              <AbschnittLink pfad="/erkunden/investitionen/laufende-ansaetze" titel={"Einrichtungen mit Investitionen in fast jedem Jahr"} />
             </h2>
-            <span className="text-xs text-ink-muted">kein einzelnes Vorhaben</span>
+            <span className="text-xs text-ink-muted">Summe aller Jahre, ohne Laufzeit</span>
           </div>
           <p className="max-w-2xl text-ink-soft">
-            Positionen mit Ansatz in fast jedem Jahr, etwa Grunderwerb, Straßenunterhalt oder
-            Fahrzeuge. Daueraufgaben, keine Projekte.
+            Bei diesen Einrichtungen steht in fast jedem Jahr ein Ansatz im Vermögenshaushalt. Darin
+            stecken auch große Bauprojekte, etwa am Hallenbad oder an den Schulen, zusammen mit
+            Anschaffungen, Grunderwerb und Sanierungen.
+          </p>
+          <p className="max-w-2xl text-ink-soft">
+            Der Haushalt führt sie unter der Einrichtung und nicht als eigenes Vorhaben. Anfang und
+            Ende eines einzelnen Projekts lassen sich deshalb nicht ablesen, und die Liste nennt die
+            Summe über alle Jahre statt einer Laufzeit.
           </p>
           <ul>
             {view.dauer.map((p) => (
