@@ -7,6 +7,7 @@ import {
   bereichSeries,
   einrichtungWechsel,
   latestYear,
+  mitUntergruppen,
   totals,
   weggefalleneEinrichtungen,
 } from "@/lib/data";
@@ -41,7 +42,12 @@ export function EinzelplanDetail() {
         ...s,
         // Gegenüber dem Vorjahr: neue Einrichtungen markiert, weggefallene
         // ausgegraut darunter, statt still zu fehlen.
-        einrichtungen: s.einrichtungen.map((e) => ({ ...e, wechsel: einrichtungWechsel(data, e.glz, y) })),
+        // Wo der Gliederungsplan einen Unterabschnitt kennt, stehen dessen
+        // Einrichtungen zusammen unter seinem Namen und seiner Summe.
+        zeilen: mitUntergruppen(
+          data,
+          s.einrichtungen.map((e) => ({ ...e, wechsel: einrichtungWechsel(data, e.glz, y) })),
+        ),
         weg: weggefalleneEinrichtungen(data, s.code, y),
         laufend: bereichSeries(data, s.code, "A", "verwaltung"),
         invest: bereichSeries(data, s.code, "A", "vermoegen"),
@@ -71,7 +77,10 @@ export function EinzelplanDetail() {
   }, [data, ep, selYear]);
 
   usePageTitle(view ? `Einzelplan ${ep} · ${view.name}` : undefined);
-  useTeilScroll(ab, !!view);
+  // Eine Untergruppe (/bereich/464) steht nur in Jahren auf der Seite, in denen
+  // sie mehrere Einrichtungen trägt; sonst führt ihre Adresse zum Bereich.
+  const gezeigt = view?.sections.some((s) => s.zeilen.some((z) => "total" in z && z.code === ab));
+  useTeilScroll(ab && ab.length > 2 && !gezeigt ? ab.slice(0, 2) : ab, !!view);
 
   if (error) return <p className="text-red-600">Daten konnten nicht geladen werden.</p>;
   if (!view) return <Loading />;
@@ -126,18 +135,33 @@ export function EinzelplanDetail() {
             <Timeline laufend={s.laufend} invest={s.invest} einnahmen={s.einnahmen} mode={mode} context={data!.context} baseYear={view.y} color={color} height={220} legende={i === 0} zwischenNotiz={i === view.ersteMitZwischen} />
 
             <ul className="space-y-1.5 text-sm mt-3">
-              {s.einrichtungen.map((e, _, alle) => (
-                <li key={e.glz} className="border-b border-ink-line/50 pb-1.5 last:border-0">
-                  <Link to={`/einrichtung/${e.glz}`} className="flex items-center justify-between gap-3 hover:text-red-600 transition-colors">
-                    <span className="flex min-w-0 items-baseline">
-                      <Nummer wert={e.glz} sichtbar={zeigen || doppelte(alle.map((x) => x.label)).has(e.label)} />
-                      <span className="truncate">{e.label}</span>
-                      <WechselMarke wechsel={e.wechsel} className="shrink-0" />
-                    </span>
-                    <span className="tabular-nums shrink-0 font-medium">{fmtEur(e.value)}</span>
-                  </Link>
-                </li>
-              ))}
+              {s.zeilen.map((z) => {
+                const einrichtung = (e: (typeof s.einrichtungen)[number] & { wechsel: ReturnType<typeof einrichtungWechsel> }) => (
+                  <li key={e.glz} className="border-b border-ink-line/50 pb-1.5 last:border-0">
+                    <Link to={`/einrichtung/${e.glz}`} className="flex items-center justify-between gap-3 hover:text-red-600 transition-colors">
+                      <span className="flex min-w-0 items-baseline">
+                        <Nummer wert={e.glz} sichtbar={zeigen || doppelte(s.einrichtungen.map((x) => x.label)).has(e.label)} />
+                        <span className="truncate">{e.label}</span>
+                        <WechselMarke wechsel={e.wechsel} className="shrink-0" />
+                      </span>
+                      <span className="tabular-nums shrink-0 font-medium">{fmtEur(e.value)}</span>
+                    </Link>
+                  </li>
+                );
+                if (!("total" in z)) return einrichtung(z);
+                return (
+                  <li key={z.code} id={z.code} className="scroll-mt-28 border-b border-ink-line/50 pb-1.5 last:border-0">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="flex min-w-0 items-baseline gap-2 font-semibold">
+                        <Nummerngeruest wert={`${z.code}x`} className="shrink-0 text-xs font-normal text-ink-soft" />
+                        <span className="truncate">{z.label}</span>
+                      </span>
+                      <span className="tabular-nums shrink-0 text-ink-soft">{fmtEur(z.total)}</span>
+                    </div>
+                    <ul className="mt-1.5 space-y-1.5 pl-4">{z.einrichtungen.map(einrichtung)}</ul>
+                  </li>
+                );
+              })}
               {s.weg.map((e) => (
                 <li key={e.glz} className="border-b border-ink-line/50 pb-1.5 last:border-0">
                   <Link to={`/einrichtung/${e.glz}`} className="flex items-center gap-3 text-ink-muted hover:text-red-600 transition-colors">

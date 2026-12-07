@@ -32,6 +32,9 @@ import {
   postenSeries,
   searchIndex,
   searchRank,
+  einzelplanSections,
+  untergruppen,
+  mitUntergruppen,
   vergleichsStaende,
   neuesterStand,
   wechsel,
@@ -632,7 +635,7 @@ describe("searchRank", () => {
 
   // R2.2: Die zweite Zeile folgt einer Regel statt dem Zufall der Datenquelle.
   it("jeder Treffer traegt ein Art-Wort aus dem Wortschatz", () => {
-    const wortschatz = new Set(["Seite", "Kostenblock", "Einnahmeart", "Einzelplan", "Bereich", "Einrichtung", "Posten"]);
+    const wortschatz = new Set(["Seite", "Kostenblock", "Einnahmeart", "Einzelplan", "Bereich", "Untergruppe", "Einrichtung", "Posten"]);
     for (const it of index) expect(wortschatz.has(it.art), `${it.label}: ${it.art}`).toBe(true);
   });
 
@@ -1099,5 +1102,60 @@ describe("Suche: Verweise und kurze Wörter", () => {
   });
   it("ab drei Buchstaben wird weiter mitten im Wort gefunden", () => {
     expect(searchRank(index, "bad", 1000).some((h) => h.label === "Hallenbad")).toBe(true);
+  });
+});
+
+describe("Untergruppen nach dem Gliederungsplan", () => {
+  const gruppen = untergruppen(data);
+  const y = latestYear(data.budget);
+  const bereich = (ep: string, ab: string) => einzelplanSections(data, ep, y).find((s) => s.code === ab)!;
+
+  it("nur amtliche Unterabschnitte mit mehr als einer Einrichtung", () => {
+    expect(gruppen.get("464")?.label).toBe("Tageseinrichtungen für Kinder");
+    expect(gruppen.get("460")?.label).toBe("Einrichtungen der Jugendarbeit");
+    for (const [ua, g] of gruppen) {
+      expect(data.labels.unterabschnitt?.[ua], ua).toBe(g.label);
+      expect(g.glz.length, ua).toBeGreaterThan(1);
+    }
+    // 630 bis 633 sind Nummerierung der Stadt, 352 trägt nur die Bücherei.
+    expect(gruppen.has("630")).toBe(false);
+    expect(gruppen.has("352")).toBe(false);
+  });
+  it("die Summe einer Untergruppe ist die Summe ihrer Einrichtungen", () => {
+    const s = bereich("4", "46");
+    const zeilen = mitUntergruppen(data, s.einrichtungen);
+    const kitas = zeilen.find((z) => "total" in z && z.code === "464");
+    expect(kitas && "total" in kitas).toBe(true);
+    if (!kitas || !("total" in kitas)) return;
+    expect(kitas.einrichtungen.every((e) => e.glz.startsWith("464"))).toBe(true);
+    expect(kitas.total).toBeCloseTo(kitas.einrichtungen.reduce((a, e) => a + e.value, 0), 2);
+    // Nichts geht verloren, nichts steht doppelt.
+    const alle = zeilen.flatMap((z) => ("total" in z ? z.einrichtungen : [z])).map((e) => e.glz);
+    expect(alle.sort()).toEqual(s.einrichtungen.map((e) => e.glz).sort());
+  });
+  it("eine Untergruppe mit nur einer Einrichtung im Jahr steht nicht als Gruppe", () => {
+    for (const year of data.budget.meta.years) {
+      for (const ep of "0123456789") {
+        for (const s of einzelplanSections(data, ep, year)) {
+          for (const z of mitUntergruppen(data, s.einrichtungen)) {
+            if ("total" in z) expect(z.einrichtungen.length, `${year} ${z.code}`).toBeGreaterThan(1);
+          }
+        }
+      }
+    }
+  });
+  it("ein Bereich ohne amtliche Unterabschnitte bleibt eine flache Liste", () => {
+    const s = bereich("6", "63");
+    expect(mitUntergruppen(data, s.einrichtungen).some((z) => "total" in z)).toBe(false);
+  });
+  it("die Suche findet die Untergruppe über Nummer, Namen und Alltagswort", () => {
+    const index = searchIndex(data);
+    const routen = (q: string) => searchRank(index, q, 10).map((h) => h.route);
+    expect(routen("464")[0]).toBe("/bereich/464");
+    expect(routen("tageseinrichtungen")[0]).toBe("/bereich/464");
+    expect(routen("kita")).toContain("/bereich/464");
+    const treffer = index.find((it) => it.route === "/bereich/464")!;
+    expect(treffer.art).toBe("Untergruppe");
+    expect(treffer.nummer).toBe("464x");
   });
 });

@@ -1039,6 +1039,65 @@ export interface BereichSection {
   einrichtungen: EinrichtungAmount[];
 }
 
+/**
+ * Untergruppen: die Unterabschnitte des amtlichen Gliederungsplans, soweit sie
+ * im Bestand mehr als eine Einrichtung fassen. Der Plan kennt sie nur in
+ * wenigen Abschnitten (Schulen, Volksbildung, Jugendhilfe, Versorgung); wo
+ * eine Nummer nur eine Einrichtung trägt, sagt die Ebene nichts Eigenes.
+ */
+export function untergruppen(data: Data): Map<string, { label: string; glz: string[] }> {
+  const amtlich = data.labels.unterabschnitt ?? {};
+  const out = new Map<string, { label: string; glz: string[] }>();
+  for (const p of Object.values(data.budget.posten)) {
+    const ua = p.glz.slice(0, 3);
+    if (!amtlich[ua]) continue;
+    const g = out.get(ua) ?? { label: amtlich[ua], glz: [] };
+    if (!g.glz.includes(p.glz)) g.glz.push(p.glz);
+    out.set(ua, g);
+  }
+  for (const [ua, g] of out) if (g.glz.length < 2) out.delete(ua);
+  return out;
+}
+
+export interface Untergruppe {
+  code: string;
+  label: string;
+  total: number;
+  einrichtungen: EinrichtungAmount[];
+}
+
+/**
+ * Die Einrichtungen eines Bereichs, unter ihrer Untergruppe gebündelt, wo
+ * mindestens zwei zusammenkommen. Gruppen und einzelne Einrichtungen stehen
+ * gemischt, der größte Betrag zuerst.
+ */
+export function mitUntergruppen<E extends EinrichtungAmount>(data: Data, einrichtungen: E[]): (E | (Untergruppe & { einrichtungen: E[] }))[] {
+  const gruppen = untergruppen(data);
+  const out: (E | (Untergruppe & { einrichtungen: E[] }))[] = [];
+  const offen = new Map<string, Untergruppe & { einrichtungen: E[] }>();
+  for (const e of einrichtungen) {
+    const ua = e.glz.slice(0, 3);
+    const g = gruppen.get(ua);
+    if (!g) {
+      out.push(e);
+      continue;
+    }
+    let gruppe = offen.get(ua);
+    if (!gruppe) {
+      gruppe = { code: ua, label: g.label, total: 0, einrichtungen: [] };
+      offen.set(ua, gruppe);
+      out.push(gruppe);
+    }
+    gruppe.total += e.value;
+    gruppe.einrichtungen.push(e);
+  }
+  // Trägt eine Untergruppe in diesem Jahr nur eine Einrichtung, stünde
+  // dieselbe Zahl zweimal untereinander: dann steht die Einrichtung allein.
+  const zeilen = out.map((x) => ("total" in x && x.einrichtungen.length === 1 ? x.einrichtungen[0] : x));
+  const betrag = (x: E | Untergruppe) => ("total" in x ? x.total : x.value);
+  return zeilen.sort((a, b) => betrag(b) - betrag(a));
+}
+
 /** For one Einzelplan: its Bereiche, each with Einrichtungen and theme hints. */
 export function einzelplanSections(
   data: Data,
@@ -1532,6 +1591,7 @@ export type SearchArt =
   | "Einnahmeart"
   | "Einzelplan"
   | "Bereich"
+  | "Untergruppe"
   | "Einrichtung"
   | "Posten";
 
@@ -1644,6 +1704,17 @@ export function searchIndex(data: Data): SearchItem[] {
       keys: [ab],
       ...kategorie(ab[0]),
       nummer: `${ab}xx`,
+    });
+  }
+  for (const [ua, g] of [...untergruppen(data)].sort()) {
+    items.push({
+      label: g.label,
+      art: "Untergruppe",
+      ort: abschnittName(data.labels, ua.slice(0, 2)),
+      route: `/bereich/${ua}`,
+      keys: [ua],
+      ...kategorie(ua[0]),
+      nummer: `${ua}x`,
     });
   }
   // Interne Verrechnungen stehen nicht in der Suche (unten übersprungen). Ihre

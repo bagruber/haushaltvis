@@ -35,6 +35,8 @@ export const VERWEISE: Record<string, string[]> = {
   "/bereich/79": ["Stadtmarketing", "Marketing", "Werbung", "Tourismus"],
   "/bereich/85": ["Bäume", "Baum"],
   "/bereich/91": ["Schuldenstand", "Tilgung", "Darlehen"],
+  // Untergruppe 464, Tageseinrichtungen für Kinder: der genaue Ort für „Kita“.
+  "/bereich/464": ["Kita", "Kindertagesstätte", "Kinderbetreuung"],
 
   // Einrichtungen
   "/einrichtung/1100": ["Ordnungsamt"],

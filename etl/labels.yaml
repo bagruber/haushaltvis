@@ -8,7 +8,7 @@
 # Gruppe steht.
 #
 # abschnitt:      2-stellige GLZ -> Gruppenname
-# unterabschnitt: 3-stellige GLZ -> feinerer Gruppenname (optional, gewinnt)
+# unterabschnitt: 3-stellige GLZ -> amtlicher Name aus dem Gliederungsplan
 #
 # Leaf-Namen (einzelne Einrichtungen) kommen weiter direkt aus den Daten (GLZ-Text).
 # ─────────────────────────────────────────────────────────────────────────────
@@ -72,18 +72,30 @@ abschnitt:
   "92": "Abwicklung der Vorjahre"
   "96": "Rücklagen"
 
+# Unterabschnitte stehen hier wörtlich aus dem Gliederungsplan für die Haushalte
+# der Gemeinden und Gemeindeverbände (Anlage 1 zu Nr. 2.1 VVKommHSyst-
+# Kameralistik, Fassung gültig ab 01.11.2024), und nur die, die im Bestand
+# vorkommen. Der Plan kennt Unterabschnitte in wenigen Abschnitten. Alle anderen
+# dreistelligen Nummern im Bestand (die Straßen 630 bis 633, die Grundstücke 880
+# bis 885) sind Nummerierung der Stadt und bekommen hier keinen Namen.
 unterabschnitt:
-  "460": "Jugendarbeit & Spielplätze"
-  "462": "Kinderkrippen"
-  "464": "Kindertageseinrichtungen"
-  "670": "Straßenbeleuchtung"
-  "675": "Straßenreinigung & Winterdienst"
   "211": "Grundschulen"
-  "213": "Mittelschule"
-  "215": "Schulzentrum / kombinierte Schulen"
-  "216": "Schulgebäude & Mensa"
+  "213": "Mittelschulen"
+  "215": "Kombinierte Grund- und Mittelschulen"
+  "216": "Schulformunabhängige Orientierungsstufe"
   "290": "Schülerbeförderung"
   "295": "Sonstige schulische Aufgaben"
-  "350": "Volkshochschule"
-  "352": "Stadtbücherei"
-  "355": "Sonstige Bildung"
+  "350": "Volkshochschulen"
+  "352": "Öffentliche Büchereien"
+  "355": "Sonstige Volksbildung"
+  "360": "Naturschutz und Landschaftspflege"
+  "365": "Denkmalschutz und -pflege"
+  "400": "Allgemeine Sozialverwaltung"
+  "435": "Soziale Einrichtungen für Wohnungslose"
+  "460": "Einrichtungen der Jugendarbeit"
+  "464": "Tageseinrichtungen für Kinder"
+  "670": "Straßenbeleuchtung"
+  "675": "Straßenreinigung"
+  "810": "Elektrizitätsversorgung"
+  "813": "Gasversorgung"
+  "815": "Wasserversorgung"
