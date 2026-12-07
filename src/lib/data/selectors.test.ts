@@ -961,3 +961,37 @@ describe("format", () => {
     expect(fmtEurFine(3.456)).toBe("3,46 €");
   });
 });
+
+describe("Querschnitte", () => {
+  const agg = data.aggregatoren!;
+  it("Blöcke aus dem Gruppierungsplan teilen sich keine Haushaltsstelle", () => {
+    const gesehen = new Map<string, string>();
+    const doppelt: string[] = [];
+    for (const key of Object.keys(agg).filter((k) => agg[k].art === "struktur")) {
+      for (const h of agg[key].hhst) {
+        if (gesehen.has(h)) doppelt.push(`${h}: ${gesehen.get(h)} und ${key}`);
+        gesehen.set(h, key);
+      }
+    }
+    expect(doppelt).toEqual([]);
+  });
+  it("Energie und Wasser kommen aus dem Gruppierungsplan, nicht aus Stichwörtern", () => {
+    expect(agg.strom.art).toBe("struktur");
+    expect(agg.wasser.art).toBe("struktur");
+    for (const h of agg.strom.hhst) expect(h.split(".")[1]).toMatch(/^(542|544|634)/);
+    for (const h of agg.wasser.hhst) expect(h.split(".")[1]).toMatch(/^545/);
+  });
+  it("die Erstattung an die Kläranlagen GmbH ist kein Wasserverbrauch", () => {
+    expect(agg.wasser.hhst).not.toContain("7000.7150");
+  });
+  it("Straßenbeleuchtung und Wartungsverträge sind Unterhalt, keine Energie", () => {
+    expect(agg.strom.hhst.filter((h) => /\.(5133|5045)$/.test(h))).toEqual([]);
+    expect(agg.gebaeude.hhst).toContain("6701.5133");
+  });
+  it("Umlagen sind Kreisumlage und Gewerbesteuerumlage, ohne Zinsen", () => {
+    expect(agg.umlagen.hhst).toEqual(expect.arrayContaining(["9000.8321", "9000.8100"]));
+    for (const h of agg.umlagen.hhst) expect(h.split(".")[1]).toMatch(/^(81|83)/);
+  });
+});
+
+// Durchgang Dezember 2026: 53 Suchwort-Kandidaten, je Zeile entschieden.

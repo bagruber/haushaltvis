@@ -99,7 +99,7 @@ def _agg_match(p: dict, rule: dict) -> bool:
         return False
     if "grz_hauptgruppe" in rule and p["grz"][:1] != rule["grz_hauptgruppe"]:
         return False
-    if "grz_prefix" in rule and p["grz"][:2] not in rule["grz_prefix"]:
+    if "grz_prefix" in rule and not p["grz"].startswith(tuple(rule["grz_prefix"])):
         return False
     if "stichworte" in rule:
         # Match on the cost nature (Gruppierungs-/Kontotext), not the facility

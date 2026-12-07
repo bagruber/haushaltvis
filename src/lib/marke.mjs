@@ -34,11 +34,13 @@ export const EINZELPLAN_COLORS = {
  */
 export const KOSTENBLOCK_COLORS = {
   personal: "#2f6f8f",
+  umlagen: "#4d4a44",
   zuschuesse: "#6b3e7a",
   gebaeude: "#c26a2c",
   it: "#0a9e4c",
   strom: "#d4a017",
   wasser: "#3a8fb7",
+  fahrzeuge: "#9c3d5c",
 };
 
 /**

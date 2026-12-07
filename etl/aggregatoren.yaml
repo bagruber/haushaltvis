@@ -8,7 +8,8 @@
 #   ea: "A" | "E"                 Ausgabe / Einnahme
 #   haushalt: verwaltung | vermoegen
 #   grz_hauptgruppe: "4"          erste Ziffer der Gruppierung
-#   grz_prefix: ["94","95"]       erste zwei Ziffern der Gruppierung
+#   grz_prefix: ["94","545"]      Anfang der Gruppierungsnummer, zwei bis vier
+#                                 Ziffern
 #   stichworte: [strom, energie]  Teilstring-Treffer (klein) in Gruppierungs-
 #                                 text ODER Kontotext. Nur Kostenart, nicht die
 #                                 Einrichtung — daher NICHT im Gliederungstext.
@@ -59,22 +60,53 @@ it:
   haushalt: verwaltung
   stichworte: [edv, datenverarb, software, informationstechn, lizenz, digital]
 
+# Energie und Wasser sind, was die Stadt für ihre eigenen Häuser und Anlagen
+# bezieht. Sie überschneiden sich weder miteinander noch mit dem Unterhalt:
+# Straßenbeleuchtung (5133) und Wartungsverträge (5045) sind Unterhalt, die
+# Erstattung an die Kläranlagen GmbH (7000.7150) ist ein Zuschuss.
 strom:
   title: Strom & Energie
-  art: stichwort
-  kriterium: "Verwaltungshaushalt, Kostenart mit Energiebezug"
+  art: struktur
+  kriterium: "Gruppierung 542 (Heizung), 544 (Strom- und Gasbezug), 634 (Energie für Betriebszwecke)"
   beschreibung: >-
-    Stromverbrauch, Heizung und Nahwärme, Brennstoffe und Straßenbeleuchtung.
+    Was die Stadt für Strom und Wärme bezahlt: Heizung mit Erdgas, Nahwärme, Öl
+    und Pellets, der Strom in den Gebäuden und der Strom für Anlagen wie
+    Straßenlampen, Ampeln und Pumpen.
   ea: A
   haushalt: verwaltung
-  stichworte: [strom, energie, heizung, heizkosten, beleuchtung, brennstoff, nahwärme, fernwärme, gas]
+  grz_prefix: ["542", "544", "634"]
 
 wasser:
   title: Wasser & Abwasser
-  art: stichwort
-  kriterium: "Verwaltungshaushalt, Kostenart mit Wasserbezug"
+  art: struktur
+  kriterium: "Gruppierung 545 (Wasserversorgung, Entwässerung)"
   beschreibung: >-
-    Frischwasserbezug, Abwasser- und Kanalgebühren sowie Entwässerung.
+    Wasser- und Abwassergebühren der städtischen Gebäude und Anlagen, von der
+    Schule bis zum Brunnen. Was der Betrieb von Wasserwerk und Kläranlage
+    kostet, steht bei den Einrichtungen.
   ea: A
   haushalt: verwaltung
-  stichworte: [wasser, abwasser, kanal, entwässer, kläranlage, entwässerung]
+  grz_prefix: ["545"]
+
+umlagen:
+  title: Umlagen
+  art: struktur
+  kriterium: "Gruppierung 81 (Gewerbesteuerumlage), 83 (allgemeine Umlagen)"
+  beschreibung: >-
+    Geld, das die Stadt abgeben muss: die Kreisumlage an den Landkreis Freising
+    und die Gewerbesteuerumlage an Bund und Land.
+  ea: A
+  haushalt: verwaltung
+  grz_prefix: ["81", "83"]
+
+fahrzeuge:
+  title: Fahrzeuge
+  art: struktur
+  kriterium: "Gruppierung 55 (Haltung von Fahrzeugen)"
+  beschreibung: >-
+    Unterhalt, Steuern und Versicherung der städtischen Fahrzeuge und
+    Arbeitsmaschinen, vom Dienstwagen bis zum Rasenmäher. Der Kauf zählt als
+    Investition und steht im Vermögenshaushalt.
+  ea: A
+  haushalt: verwaltung
+  grz_prefix: ["55"]

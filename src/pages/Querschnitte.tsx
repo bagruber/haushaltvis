@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
-import { useData, latestYear, adjustSeries, preisstand, totals } from "@/lib/data";
+import { useData, latestYear, adjustSeries, istOderPlanReihe, planJahre, preisstand, totals } from "@/lib/data";
 import { Nummer, doppelte, useNummern } from "@/lib/nummern";
 import { extremImFenster, useBreit } from "@/lib/notiz";
 import type { Aggregator, YearSeries } from "@/lib/data";
@@ -95,6 +95,14 @@ export function Querschnitte() {
     const adjusted = Object.fromEntries(
       keys.map((k) => [k, adjustSeries(toSeries(aggs[k]), ctx, mode, latest)]),
     ) as Record<string, YearSeries>;
+    // Der Verlauf zeigt, was ausgegeben wurde: das Ergebnis der Jahresrechnung,
+    // und nur für Jahre ohne Abschluss den Ansatz.
+    const offen = planJahre(data);
+    const offenText = [...offen].sort().join(" und ");
+    const werte = Object.fromEntries(keys.map((k) => [k, istOderPlanReihe(adjusted[k])])) as Record<
+      string,
+      (number | null)[]
+    >;
 
     // Single-year amounts in the drilldown follow the same transformation:
     // deflate to the base year's prices, then divide by that year's population.
@@ -118,9 +126,8 @@ export function Querschnitte() {
     const fmtV = (v: number | null) => (v == null ? "-" : mode.perCapita ? fmtEurFine(v) : fmtEur(v));
     const fmtAxis = (v: number) => (mode.perCapita ? fmtEurFine(v) : fmtEurShort(v));
 
-    // Note on the energy costs: their highest Ansatz in the budgets after the war began.
-    const gaskrise =
-      breit && adjusted.strom ? extremImFenster(years, adjusted.strom.ansatz, [2022, 2023, 2024], "max") : null;
+    // Note on the energy costs: their highest year after the war began.
+    const gaskrise = breit && werte.strom ? extremImFenster(years, werte.strom, [2022, 2023, 2024], "max") : null;
 
     const overview: EChartsOption = {
       tooltip: {
@@ -129,12 +136,26 @@ export function Querschnitte() {
         order: "valueDesc",
       },
       legend: { bottom: 0 },
-      // Auf dem Telefon bricht die Legende in drei Zeilen um und braucht den Platz,
+      // Auf dem Telefon bricht die Legende in vier Zeilen um und braucht den Platz,
       // sonst liegt sie über den Jahreszahlen.
-      grid: { left: 8, right: 16, top: gaskrise != null ? 56 : 12, bottom: breit ? 44 : 84, containLabel: true },
+      grid: { left: 8, right: 16, top: gaskrise != null ? 56 : 12, bottom: breit ? 44 : 110, containLabel: true },
       xAxis: jahresAchse(years, data.budget.meta.entwurf?.jahr, breit, { boundaryGap: false }),
       yAxis: { type: "value", axisLabel: { formatter: fmtAxis } },
-      series: keys.map((k) => ({
+      series: keys.map((k, nr) => ({
+        // Das offene Jahr ist ein Plan und kein Ergebnis: die Fläche dorthin ist hinterlegt und beschriftet.
+        ...(nr === 0 && years.some((y) => offen.has(y))
+          ? {
+              markArea: {
+                silent: true,
+                itemStyle: { color: "rgba(28,28,28,0.06)" },
+                label: { show: true, position: "insideTop" as const, color: "#55524b", fontSize: 12, formatter: "Plan" },
+                data: [[
+                  { xAxis: String(years.filter((y) => offen.has(y))[0] - 1) },
+                  { xAxis: String(years[years.length - 1]) },
+                ]] as [{ xAxis: string }, { xAxis: string }][],
+              },
+            }
+          : {}),
         name: aggs[k].title,
         type: "line" as const,
         smooth: true,
@@ -142,7 +163,7 @@ export function Querschnitte() {
         emphasis: { focus: "series" as const },
         lineStyle: { width: 2.5, color: COLOR[k] },
         itemStyle: { color: COLOR[k] },
-        data: adjusted[k].ansatz,
+        data: werte[k],
       })),
     };
 
@@ -164,9 +185,9 @@ export function Querschnitte() {
     const hasContext = !!(ctx.cpi || ctx.population);
     const notiz =
       gaskrise != null
-        ? { text: "Ukrainekrieg, Gaskrise", x: String(years[gaskrise]), y: adjusted.strom.ansatz[gaskrise]!, serien: [aggs.strom.title] }
+        ? { text: "Ukrainekrieg, Gaskrise", x: String(years[gaskrise]), y: werte.strom[gaskrise]!, serien: [aggs.strom.title] }
         : undefined;
-    return { keys, years, latest, finalYear, overview, cards, aggs, adjusted, fmtV, hasContext, notiz };
+    return { keys, years, latest, finalYear, overview, cards, aggs, werte, offen, offenText, fmtV, hasContext, notiz };
   }, [data, mode, breit]);
 
   useTeilScroll(teil, !!view);
@@ -191,7 +212,7 @@ export function Querschnitte() {
             <AbschnittLink pfad="/erkunden/querschnitte/verlauf" titel="Entwicklung über die Jahre" />
           </h2>
           <span className="text-xs text-ink-muted">
-            Ansätze (Plan) je Kostenblock
+            Ergebnisse der Jahresrechnung{view.offenText && `, ${view.offenText}: Plan`}
             {mode.real && `, in Preisen von ${view.latest}`}
             {mode.perCapita && ", je Einwohner"}
           </span>
@@ -204,11 +225,11 @@ export function Querschnitte() {
           style={{ height: 360 }}
         />
         <ChartTable
-          summary="Jahreswerte (Ansatz) als Tabelle"
+          summary="Jahreswerte als Tabelle"
           columns={["Jahr", ...view.keys.map((k) => view.aggs[k].title)]}
           rows={view.years.map((y, i) => [
-            jahrText(y, data!.budget.meta.entwurf?.jahr),
-            ...view.keys.map((k) => view.fmtV(view.adjusted[k].ansatz[i])),
+            jahrText(y, data!.budget.meta.entwurf?.jahr) + (view.offen.has(y) ? " (Plan)" : ""),
+            ...view.keys.map((k) => view.fmtV(view.werte[k][i])),
           ])}
         />
       </section>
@@ -231,12 +252,12 @@ export function Querschnitte() {
           </div>
 
           <div className="flex flex-wrap gap-x-10 gap-y-3">
+            <Kennzahl wert={view.fmtV(c.ergebnisFinal)} label={`Ergebnis ${view.finalYear}`} className="text-2xl" />
             <Kennzahl
               wert={view.fmtV(c.ansatzLatest)}
               label={c.anteil ? `Ansatz ${view.latest}, ${fmtPct(c.anteil)} aller Ausgaben` : `Ansatz ${view.latest}`}
               className="text-2xl"
             />
-            <Kennzahl wert={view.fmtV(c.ergebnisFinal)} label={`Ergebnis ${view.finalYear}`} className="text-2xl" />
           </div>
 
           <div className="flex items-baseline gap-2 border-t border-ink-line pt-3">

@@ -36,8 +36,8 @@ const EP_ICON = {
   '5': 'Heartbeat', '6': 'TrafficCone', '7': 'Drop', '8': 'Factory', '9': 'Coins',
 }
 const BLOCK_ICON = {
-  personal: 'Users', zuschuesse: 'HandCoins', gebaeude: 'Buildings',
-  it: 'Desktop', strom: 'Lightning', wasser: 'Drop',
+  personal: 'Users', umlagen: 'HandArrowUp', zuschuesse: 'HandCoins', gebaeude: 'Buildings',
+  it: 'Desktop', strom: 'Lightning', wasser: 'Drop', fahrzeuge: 'Truck',
 }
 const GOLD = '#b8964e'
 const NOTIZ_TINTE = '#6e5a30'
