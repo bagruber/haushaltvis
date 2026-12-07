@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { Budget, Data, EntwurfDatei, Themes, Zwischenstand } from "./types";
+import type { Budget, Data, EntwurfDatei, Erlaeuterungen, Themes, Zwischenstand } from "./types";
 import { abschnittName, factsOfYear, factsOfHhst, postenOfGlz, latestYear, mitEntwurf } from "./core";
 import type { SearchItem } from "./selectors";
 import {
@@ -43,6 +43,7 @@ import { fmtEur, fmtEurShort, fmtEurFine } from "../format";
 import { doppelte } from "../nummern";
 import { extremImFenster } from "../notiz";
 import { kennung } from "../kennung.mjs";
+import { VERWEISE } from "../suchverweise";
 
 const read = <T>(name: string): T =>
   JSON.parse(readFileSync(resolve(__dirname, `../../../public/data/${name}`), "utf8")) as T;
@@ -553,8 +554,8 @@ describe("topMovers (Das fällt auf)", () => {
 
 describe("searchRank", () => {
   const items: SearchItem[] = [
-    { label: "Bildung & Schulen", art: "Thema", route: "/a" },
-    { label: "Schulden", art: "Thema", route: "/b" },
+    { label: "Bildung & Schulen", art: "Bereich", route: "/a" },
+    { label: "Schulden", art: "Bereich", route: "/b" },
   ];
   it("Präfix-Treffer vor Substring-Treffern", () => {
     expect(searchRank(items, "schul")[0].route).toBe("/b");
@@ -631,15 +632,62 @@ describe("searchRank", () => {
 
   // R2.2: Die zweite Zeile folgt einer Regel statt dem Zufall der Datenquelle.
   it("jeder Treffer traegt ein Art-Wort aus dem Wortschatz", () => {
-    const wortschatz = new Set(["Seite", "Kostenblock", "Einnahmeart", "Thema", "Einzelplan", "Bereich", "Einrichtung", "Posten"]);
+    const wortschatz = new Set(["Seite", "Kostenblock", "Einnahmeart", "Einzelplan", "Bereich", "Einrichtung", "Posten"]);
     for (const it of index) expect(wortschatz.has(it.art), `${it.label}: ${it.art}`).toBe(true);
   });
 
   it("jede Ebene unter dem Einzelplan nennt ihren Ort", () => {
     for (const it of index) {
-      if (it.art === "Einzelplan" || it.art === "Thema" || it.art === "Seite") continue;
+      if (it.art === "Einzelplan" || it.art === "Seite") continue;
       expect(it.ort, `${it.art} ${it.label} ohne Ort`).toBeTruthy();
     }
+  });
+
+  // Die Themen-Zuordnung ist gesperrt: ein Treffer dorthin endete auf
+  // „Derzeit nicht verfügbar“. Zu finden bleibt nur die Seite unter ihrem Namen.
+  it("gesperrte Themen stehen nicht in den Treffern", () => {
+    for (const q of ["kind", "umwelt", "soziales", "wohnen", "sicherheit"]) {
+      expect(searchRank(index, q, 1000).filter((h) => h.route === "/themen"), q).toEqual([]);
+    }
+    expect(searchRank(index, "themen")[0].route).toBe("/themen");
+  });
+
+  // Gemeldete Suchen vom 30.11. bis 05.12.2026: „kita“ und „kind“ lieferten
+  // zehn einzelne Häuser und nie den Bereich, „volksfest“ nur eine Standgebühr.
+  it("der Bereich steht vor seinen Einrichtungen (kita, kind)", () => {
+    for (const q of ["kita", "kind"]) {
+      const hits = searchRank(index, q);
+      const bereich = hits.findIndex((h) => h.route === "/bereich/46");
+      const haus = hits.findIndex((h) => h.art === "Einrichtung");
+      expect(bereich, q).toBeGreaterThanOrEqual(0);
+      expect(bereich, q).toBeLessThan(haus);
+    }
+  });
+  it("kita findet auch Kinderhaus und KiGa", () => {
+    const routen = searchRank(index, "kita", 1000).map((h) => h.route);
+    expect(routen).toContain("/einrichtung/46412");
+    expect(routen).toContain("/einrichtung/46432");
+  });
+  // Interne Verrechnungen stehen nicht in der Suche. Ihre Suchwörter finden
+  // stattdessen die Einrichtung, zu der die Stelle gehört.
+  const erlaeuterungen = readOptional<Erlaeuterungen>("erlaeuterungen.json");
+  const mitSuchwoertern = erlaeuterungen ? searchIndex({ ...data, erlaeuterungen }) : [];
+  it.skipIf(!erlaeuterungen)("Suchwort einer internen Verrechnung findet die Einrichtung", () => {
+    const spielplatz = searchRank(mitSuchwoertern, "spielplatz")[0];
+    expect(spielplatz.route).toBe("/einrichtung/4605");
+    expect(spielplatz.grund).toBe("Suchwort: Spielplatz");
+    expect(searchRank(mitSuchwoertern, "weihnachtsmarkt")[0].route).toBe("/einrichtung/7300");
+    expect(mitSuchwoertern.some((it) => it.route === "/posten/4605.6790")).toBe(false);
+  });
+  it.skipIf(!erlaeuterungen)("ein geerbtes Suchwort wiegt nicht mehr als am Posten: Müll zeigt zuerst die Müllabfuhr", () => {
+    const hits = searchRank(mitSuchwoertern, "müll", 1000);
+    const abfuhr = hits.findIndex((h) => h.art === "Posten" && /^Müllabfuhr/.test(h.label));
+    const skate = hits.findIndex((h) => h.route === "/einrichtung/5611");
+    expect(abfuhr).toBeGreaterThanOrEqual(0);
+    expect(skate).toBeGreaterThan(abfuhr);
+  });
+  it("volksfest findet die Einrichtung, nicht nur einen ihrer Posten", () => {
+    expect(searchRank(index, "volksfest")[0].route).toBe("/einrichtung/3430");
   });
 
   it("die Einrichtung steht vor ihren Posten, auch wenn beide gleich heissen", () => {
@@ -688,7 +736,7 @@ describe("searchRank", () => {
   });
   it("jeder Bereich mit Posten steht genau einmal im Index", () => {
     const erwartet = new Set(Object.values(budget.posten).map((p) => p.glz.slice(0, 2)));
-    const imIndex = index.filter((it) => it.route.startsWith("/bereich/")).map((it) => it.route.slice(9));
+    const imIndex = index.filter((it) => it.art === "Bereich").map((it) => it.route.slice(9));
     expect(imIndex.sort()).toEqual([...erwartet].sort());
     expect(new Set(imIndex).size).toBe(imIndex.length);
   });
@@ -995,3 +1043,61 @@ describe("Querschnitte", () => {
 });
 
 // Durchgang Dezember 2026: 53 Suchwort-Kandidaten, je Zeile entschieden.
+describe("Suche: Verweise und kurze Wörter", () => {
+  const index = searchIndex(data);
+  const routen = (q: string, n = 10) => searchRank(index, q, n).map((h) => h.route);
+
+  it("jeder Verweis zeigt auf einen Eintrag, den es gibt", () => {
+    const vorhanden = new Set(index.map((it) => it.route));
+    expect(Object.keys(VERWEISE).filter((r) => !vorhanden.has(r))).toEqual([]);
+  });
+  it("Alltagswörter finden den Eintrag, der anders heißt", () => {
+    expect(routen("eishalle")[0]).toBe("/einrichtung/5613");
+    expect(routen("strafzettel")[0]).toBe("/einrichtung/1122");
+    expect(routen("juz")[0]).toBe("/einrichtung/4606");
+    expect(routen("hebesatz")).toEqual(expect.arrayContaining(["/erkunden/einnahmen/grundsteuer", "/erkunden/einnahmen/gewerbesteuer"]));
+    expect(routen("haushaltsplan")[0]).toBe("/");
+    expect(routen("soziales")[0]).toBe("/einzelplan/4");
+  });
+  it("parken zeigt Parkplätze, Parkhaus und Tiefgaragen, nicht die Grünanlagen", () => {
+    const hits = routen("parken");
+    expect(hits.slice(0, 4).sort()).toEqual(["/bereich/68", "/einrichtung/6860", "/einrichtung/6861", "/einrichtung/6890"]);
+    expect(hits).not.toContain("/bereich/58");
+    expect(routen("parkhaus")).not.toContain("/bereich/58");
+    expect(routen("parkgebühren")[0]).toMatch(/^\/posten\/68\d\d\.1192$/);
+  });
+  it("der Kostenblock steht vor den Einzelposten, die weiter folgen (heizung)", () => {
+    const hits = searchRank(index, "heizung");
+    expect(hits[0].route).toBe("/erkunden/querschnitte/strom");
+    expect(hits[1].art).toBe("Posten");
+  });
+  it("Eintritt zeigt Bäder und Eisstadion", () => {
+    expect(routen("eintritt").sort()).toEqual(["/posten/5613.1100", "/posten/5701.1161", "/posten/5702.1161", "/posten/5703.1161"]);
+  });
+  it("wohnen findet Mieten, Wohnungsbauförderung und den sozialen Wohnungsbau", () => {
+    const hits = routen("wohnen", 20);
+    expect(hits).toEqual(expect.arrayContaining(["/erkunden/einnahmen/mieten-pachten", "/bereich/62", "/einrichtung/8850", "/einrichtung/8851"]));
+  });
+  it("bauen findet Investitionen, Bauverwaltung und Planung", () => {
+    expect(routen("bauen")).toEqual(expect.arrayContaining(["/erkunden/investitionen", "/bereich/60", "/bereich/61"]));
+  });
+  it("bei zwei Wörtern muss jedes passen (kita gebühren)", () => {
+    expect(routen("kita gebühren")[0]).toBe("/erkunden/einnahmen/kita-beitraege-entgelte");
+    expect(routen("kita gebühren", 1000)).not.toContain("/bereich/46");
+  });
+  it("ein einzelner Buchstabe zählt nur als ganzes Wort, zwei nur am Wortanfang", () => {
+    expect(routen("grundsteuer b", 1000)).toEqual(["/erkunden/einnahmen/grundsteuer", "/posten/9000.0010"]);
+    expect(routen("it")[0]).toBe("/bereich/06");
+    expect(searchRank(index, "it", 1000).some((h) => /kita/i.test(h.label) && !/\bit/i.test(h.label))).toBe(false);
+  });
+  it("Fußball zeigt die Plätze von FC und TSV, nicht die der SGM", () => {
+    // FC Moosburg hat 5608 und 5614, der TSV steht nur in den gemeinsamen
+    // Plätzen 5609. Die SGM-Anlagen 5607 und 5615 sind nicht fußballspezifisch.
+    const hits = routen("fußball", 1000);
+    expect(hits).toEqual(expect.arrayContaining(["/einrichtung/5608", "/einrichtung/5609", "/einrichtung/5614"]));
+    expect(hits.filter((r) => /\/(5607|5615)/.test(r))).toEqual([]);
+  });
+  it("ab drei Buchstaben wird weiter mitten im Wort gefunden", () => {
+    expect(searchRank(index, "bad", 1000).some((h) => h.label === "Hallenbad")).toBe(true);
+  });
+});

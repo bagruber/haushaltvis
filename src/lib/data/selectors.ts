@@ -1,9 +1,10 @@
 import type { Budget, Data, Fact, Posten, EA, Haushalt, ThemeTag, BudgetEvent, EventScope, Context, Zwischenstand } from "./types";
 import type { Icon } from "@phosphor-icons/react";
-import { SquaresFour, TrayArrowDown } from "@phosphor-icons/react";
+import { TrayArrowDown } from "@phosphor-icons/react";
 import { einzelplanKategorie } from "../kategorien";
 import { COLOR, ICON, ORDER } from "../kostenblock";
 import { SEITEN } from "../seiten";
+import { VERWEISE } from "../suchverweise";
 import { incomeCategory, isInternal } from "../kameral.mjs";
 import { kennung } from "../kennung.mjs";
 import { EINNAHMEART_COLOR } from "../marke.mjs";
@@ -1529,7 +1530,6 @@ export type SearchArt =
   | "Seite"
   | "Kostenblock"
   | "Einnahmeart"
-  | "Thema"
   | "Einzelplan"
   | "Bereich"
   | "Einrichtung"
@@ -1544,7 +1544,10 @@ export interface SearchItem {
   route: string;
   /** numbers that find this item by prefix (Einzelplan, Gliederung, Haushaltsstelle) */
   keys?: string[];
-  /** 0 = overview entities, 1 = single Posten; Posten rank below at equal match quality */
+  /**
+   * 0 = overview entities, 1 = single Posten; Posten rank below at equal match
+   * quality. Einrichtungen sit just behind the overview (`HINTER_UEBERBLICK`).
+   */
   rank?: number;
   /** further words that find the item, ranked behind the label like a synonym */
   stichworte?: string[];
@@ -1560,8 +1563,9 @@ export interface SearchItem {
   /**
    * Texte, die nur mitsuchen: Kontotext, Erläuterung der Kämmerei, Suchwörter.
    * `zeigen` heißt, der Text darf als Grund des Treffers in der Zeile stehen.
+   * `geerbt` trägt eine Einrichtung für Suchwörter ihrer internen Verrechnungen.
    */
-  kontext?: { text: string; zeigen?: "erlaeuterung" | "suchwort" }[];
+  kontext?: { text: string; zeigen?: "erlaeuterung" | "suchwort"; geerbt?: boolean }[];
   /** gesetzt von searchRank: warum ein Treffer passt, wenn nicht schon am Namen sichtbar */
   grund?: string;
 }
@@ -1569,8 +1573,9 @@ export interface SearchItem {
 const cleanText = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /**
- * Searchable entities: pages of the app, Themen, cost blocks and every level of
- * the budget down to the single Posten. Many Posten share a name across
+ * Searchable entities: pages of the app, cost blocks and every level of the
+ * budget down to the single Posten. Die Themen fehlen, solange ihre Zuordnung
+ * gesperrt ist: ein Treffer führte nur auf „Derzeit nicht verfügbar“. Many Posten share a name across
  * Einrichtungen (the same Gruppierung in 143 facilities), so a Posten's sub
  * line always names its Einrichtung and number.
  *
@@ -1613,11 +1618,6 @@ export function searchIndex(data: Data): SearchItem[] {
       farbe: EINNAHMEART_COLOR,
     });
   }
-  // Themen zeigen auf die Übersicht, solange die Zuordnung gesperrt ist
-  // (/themen/:id leitet dorthin um).
-  for (const t of Object.values(data.themes.themes)) {
-    items.push({ label: t.label, art: "Thema", route: "/themen", icon: SquaresFour, farbe: t.color });
-  }
   const eps = new Map<string, string>();
   for (const p of Object.values(data.budget.posten)) if (!eps.has(p.einzelplan)) eps.set(p.einzelplan, p.einzelplan_name);
   for (const [ep, name] of [...eps].sort()) {
@@ -1646,6 +1646,14 @@ export function searchIndex(data: Data): SearchItem[] {
       nummer: `${ab}xx`,
     });
   }
+  // Interne Verrechnungen stehen nicht in der Suche (unten übersprungen). Ihre
+  // Suchwörter gingen sonst mit verloren: „Spielplatz“ hängt an der Bauhof-
+  // Verrechnung der Kinderspielplätze. Sie finden die Einrichtung der Stelle.
+  const geerbt = new Map<string, string[]>();
+  for (const p of Object.values(data.budget.posten)) {
+    const such = isInternal(p) ? data.erlaeuterungen?.stellen[p.hhst_id]?.such : undefined;
+    if (such) geerbt.set(p.glz, [...(geerbt.get(p.glz) ?? []), ...such]);
+  }
   const seen = new Set<string>();
   for (const p of Object.values(data.budget.posten)) {
     if (p.glz_text && !seen.has(p.glz)) {
@@ -1656,6 +1664,10 @@ export function searchIndex(data: Data): SearchItem[] {
         ort: abschnittName(data.labels, p.glz.slice(0, 2)),
         route: `/einrichtung/${p.glz}`,
         keys: [p.glz],
+        rank: HINTER_UEBERBLICK,
+        ...(geerbt.has(p.glz)
+          ? { kontext: geerbt.get(p.glz)!.map((text) => ({ text, zeigen: "suchwort" as const, geerbt: true })) }
+          : {}),
         ...kategorie(p.einzelplan),
         nummer: p.glz,
       });
@@ -1686,8 +1698,21 @@ export function searchIndex(data: Data): SearchItem[] {
       ...(kontext.length ? { kontext } : {}),
     });
   }
+  // Verweise aus Alltagswörtern suchen mit wie die Stichworte einer Seite.
+  for (const it of items) {
+    const verweis = VERWEISE[it.route];
+    if (verweis) it.stichworte = [...(it.stichworte ?? []), ...verweis];
+  }
   return items;
 }
+
+/**
+ * Einrichtungen stehen hinter Bereich, Einnahmeart und Kostenblock, wenn der
+ * Treffer gleich gut ist: „kita“ zeigt zuerst alle Kitas zusammen, dann die
+ * einzelnen Häuser. Ein Punkt (rank × 200) ist mehr, als eine Namenslänge
+ * ausmacht, und weniger als jeder Unterschied in der Trefferstelle.
+ */
+const HINTER_UEBERBLICK = 0.005;
 
 /** Icon and colour of the Einzelplan a hit belongs to — the same on every level. */
 function kategorie(ep: string): { icon: Icon; farbe: string } {
@@ -1705,20 +1730,28 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 const SYNONYME: Record<string, string[]> = {
   mull: ["abfall", "mullabfuhr", "wertstoff", "entsorgung"],
   muell: ["abfall", "mullabfuhr", "wertstoff", "entsorgung"],
-  kita: ["kindergarten", "kinderkrippe", "kinderhort"],
-  kindertagesstatte: ["kindergarten", "kinderkrippe", "kinderhort"],
+  kita: ["kindertageseinrichtung", "kindergarten", "kinderkrippe", "kinderhort", "kinderhaus", "kiga"],
+  kindertagesstatte: ["kindertageseinrichtung", "kindergarten", "kinderkrippe", "kinderhort", "kinderhaus", "kiga"],
+  kinderbetreuung: ["kindertageseinrichtung", "kindergarten", "kinderkrippe", "kinderhort", "kinderhaus", "kiga"],
   schwimmbad: ["hallenbad", "freibad", "schwimmhalle"],
   bibliothek: ["bucherei"],
   abwasser: ["kanal", "entwasserung", "klaranlage"],
   friedhof: ["bestattung"],
   beerdigung: ["bestattung", "friedhof"],
   sporthalle: ["turnhalle", "sportanlage"],
-  park: ["grunanlage"],
   vhs: ["volkshochschule"],
   schnee: ["winterdienst"],
   strasse: ["straße"],
   strom: ["energie"],
   jugendzentrum: ["jugendhaus", "jugendarbeit"],
+  volksfest: ["fruhlingsfest", "herbstschau"],
+  parkgebuhr: ["parkplatzgebuhr"],
+  // „Wohungsbau“ ist ein Tippfehler der Quelle (Hopfenstr. 22).
+  wohnen: ["wohnung", "wohungsbau"],
+  wohnungen: ["wohnungsbau", "wohungsbau"],
+  sozialwohnung: ["sozialer wohnungsbau", "sozialer wohungsbau"],
+  stadtentwicklung: ["stadtebauliche planung", "bebauungspl", "bauleitpl"],
+  bauen: ["bauverwaltung", "hochbau", "tiefbau", "baugeb"],
 };
 
 /** The query itself plus the targets of every synonym it starts or completes. */
@@ -1733,8 +1766,26 @@ function suchbegriffe(q: string): string[] {
 const UMWEG = 50;
 /** Penalty for a hit only in the texts that search along (Kontotext, Erläuterung). */
 const KONTEXT = 150;
+/** What a single Posten ranks below everything that gives an overview. */
+const POSTEN = 200;
 
 type Fund = { score: number; grund?: string };
+
+const imWort = (c: string | undefined) => c != null && /[a-z0-9ß]/.test(c);
+
+/**
+ * Wo ein Suchwort im Text steht. Ab drei Buchstaben überall, auch mitten im
+ * Wort: „bad“ findet das Hallenbad. Zwei Buchstaben zählen nur am Anfang eines
+ * Wortes, ein einzelner nur als ganzes Wort, sonst fände „it“ jede Kita und
+ * das „b“ in „grundsteuer b“ jede Bewirtschaftung.
+ */
+function stelle(l: string, t: string): number {
+  if (t.length > 2) return l.indexOf(t);
+  for (let i = l.indexOf(t); i >= 0; i = l.indexOf(t, i + 1)) {
+    if (!imWort(l[i - 1]) && (t.length > 1 || !imWort(l[i + 1]))) return i;
+  }
+  return -1;
+}
 
 /** Best place of one search word in an item: label, Stichworte, then the texts that search along. */
 function fundstelle(it: SearchItem, begriffe: string[], mitOrt: boolean): Fund | null {
@@ -1744,7 +1795,8 @@ function fundstelle(it: SearchItem, begriffe: string[], mitOrt: boolean): Fund |
     ...(mitOrt && it.ort ? [{ l: norm(it.ort), malus: UMWEG }] : []),
     ...(it.kontext ?? []).map((k) => ({
       l: norm(k.text),
-      malus: KONTEXT,
+      // Ein geerbtes Suchwort wiegt so viel wie an seinem Posten, nicht mehr.
+      malus: KONTEXT + (k.geerbt ? POSTEN : 0),
       grund: k.zeigen === "erlaeuterung" ? `„${k.text}“` : k.zeigen === "suchwort" ? `Suchwort: ${k.text}` : undefined,
     })),
   ];
@@ -1752,7 +1804,7 @@ function fundstelle(it: SearchItem, begriffe: string[], mitOrt: boolean): Fund |
   let satz: string | undefined;
   for (const { l, malus, grund } of texte) {
     begriffe.forEach((t, n) => {
-      const i = l.indexOf(t);
+      const i = stelle(l, t);
       if (i < 0) return;
       const score = (i === 0 ? 0 : 100) + i + l.length * 0.01 + (n > 0 ? UMWEG : 0) + malus;
       if (!best || score < best.score) best = { score, grund };
@@ -1778,9 +1830,11 @@ export function searchRank(items: SearchItem[], query: string, limit = 10): Sear
   const q = norm(query.trim());
   if (!q) return [];
   const zahl = /^\d/.test(q);
-  // Die Synonyme einmal je Suche, nicht je Eintrag.
-  const ganzB = suchbegriffe(q);
+  // Die Synonyme einmal je Suche, nicht je Eintrag. Sie gelten je Wort, für
+  // die ganze Eingabe nur, wenn sie ein Wort ist: sonst fände „kita gebühren“
+  // alles, was „kita“ findet, und die Gebühren zählten nicht.
   const woerter = q.split(/\s+/).filter(Boolean).map(suchbegriffe);
+  const ganzB = woerter.length > 1 ? [q] : suchbegriffe(q);
   const scored: { it: SearchItem; score: number; grund?: string }[] = [];
   for (const it of items) {
     let best = Infinity;
@@ -1805,7 +1859,7 @@ export function searchRank(items: SearchItem[], query: string, limit = 10): Sear
         }
       }
     }
-    if (best < Infinity) scored.push({ it, score: best + (it.rank ?? 0) * 200, grund });
+    if (best < Infinity) scored.push({ it, score: best + (it.rank ?? 0) * POSTEN, grund });
   }
   return scored
     .sort((a, b) => a.score - b.score)

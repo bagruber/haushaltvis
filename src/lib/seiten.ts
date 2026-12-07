@@ -41,7 +41,13 @@ const PROJEKT = "Über das Projekt";
  * Search → lib/data wäre das ein Importzyklus.
  */
 export const SEITEN: Seite[] = [
-  { route: "/", label: "Überblick", icon: House, stichworte: ["Startseite", "Gesamthaushalt", "Wachstum"] },
+  {
+    route: "/",
+    label: "Überblick",
+    icon: House,
+    // Einen Entwurf zeigt die Bürgerversion nicht, also findet das Wort dort nichts.
+    stichworte: ["Startseite", "Gesamthaushalt", "Wachstum", "Haushalt", "Haushaltsplan", ...(buerger ? [] : ["Entwurf"])],
+  },
   { route: "/erkunden", label: "Geldfluss", icon: FlowArrow, stichworte: ["Einzelpläne", "woher und wohin", "Baum"], ort: ERKUNDEN },
   {
     route: "/erkunden/einnahmen",
@@ -54,7 +60,7 @@ export const SEITEN: Seite[] = [
     route: "/erkunden/investitionen",
     label: "Investitionen",
     icon: Crane,
-    stichworte: ["Vorhaben", "Bauprojekte", "Förderung", "Eigenanteil"],
+    stichworte: ["Vorhaben", "Bauprojekte", "Bauen", "Förderung", "Eigenanteil"],
     ort: ERKUNDEN,
   },
   {
@@ -75,8 +81,10 @@ export const SEITEN: Seite[] = [
           ort: ERKUNDEN,
         },
       ]),
-  { route: "/wofuer-zahle-ich", label: "Wofür zahle ich?", icon: Wallet, stichworte: ["Rechner", "Steuerbeitrag", "je Einwohner"] },
-  { route: "/themen", label: "Themen", icon: SquaresFour, stichworte: ["Bildung", "Mobilität", "Soziales", "Umwelt"] },
+  { route: "/wofuer-zahle-ich", label: "Wofür zahle ich?", icon: Wallet, stichworte: ["Rechner", "Steuerbeitrag", "je Einwohner", "pro Kopf"] },
+  // Ohne Stichworte, solange die Seite „Derzeit nicht verfügbar“ zeigt: wer
+  // „Umwelt“ sucht, soll nicht dort landen.
+  { route: "/themen", label: "Themen", icon: SquaresFour },
   { route: "/methodik", label: "Methodik und Daten", icon: Scroll, stichworte: ["Quellen", "AKDB", "Kameralistik"], ort: PROJEKT },
   { route: "/glossar", label: "Glossar", icon: BookOpen, stichworte: ["Fachbegriffe", "Ansatz", "Haushaltsstelle"], ort: PROJEKT },
   { route: "/info", label: "Über das Projekt", icon: Info, stichworte: ["Hintergrund", "wer dahintersteht"], ort: PROJEKT },
