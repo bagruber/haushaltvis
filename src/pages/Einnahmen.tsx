@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { TimelineControls } from "@/components/Timeline";
-import { useData, incomeByCategory, incomeCategorySeries, adjustSeries, totals, latestYear } from "@/lib/data";
+import { useData, incomeByCategory, incomeCategorySeries, adjustSeries, totals, latestYear, nurPlanJahre } from "@/lib/data";
 import { useYearCtx } from "@/lib/year";
 import { usePageTitle } from "@/lib/title";
 import { ChartTable } from "@/components/ChartTable";
@@ -145,7 +145,7 @@ export function Einnahmen() {
             serien: [STEUERN[GEWERBE][0], `${STEUERN[GEWERBE][0]} (Plan)`],
           }
         : undefined;
-    return { y, groups, total: totals(data.budget, y).einnahmen, steuerOpt, steuerRows, hasContext, notiz };
+    return { y, groups, total: totals(data.budget, y).einnahmen, steuerOpt, steuerRows, hasContext, notiz, planJahre: nurPlanJahre(data.budget) };
   }, [data, selYear, mode, breit]);
 
   useTeilScroll(teil, !!view);
@@ -172,7 +172,7 @@ export function Einnahmen() {
             Steuern &amp; Zuweisungen im Zeitverlauf
             <AbschnittLink pfad="/erkunden/einnahmen/verlauf" titel="Steuern &amp; Zuweisungen im Zeitverlauf" />
           </h2>
-          <span className="text-xs text-ink-muted">Ergebnis (Ist); {view.y} = Ansatz</span>
+          <span className="text-xs text-ink-muted">Ergebnis (Ist); {view.planJahre} = Ansatz</span>
         </div>
         <TimelineControls mode={mode} setMode={setMode} hasContext={view.hasContext} />
         <EChart
