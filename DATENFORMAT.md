@@ -27,7 +27,10 @@ inhaltlichen Änderungen anzufassen.
 {
   "meta": {
     "years": [2018, 2019, 2020, 2021, 2022, 2023, 2024],  // vorhandene Jahre
-    "note": "…"                                            // frei, optional
+    "note": "…",                                           // frei, optional
+    "beschluss": {                                         // optional
+      "2027": { "quelle": "2027.xlsx", "beschlossen": "2026-12-16", "genehmigt": null }
+    }
   },
   "posten": {                        // Objekt: Haushaltsstellen-ID -> Stammdaten
     "2110.4107": {
@@ -56,6 +59,10 @@ inhaltlichen Änderungen anzufassen.
   ]
 }
 ```
+
+`meta.beschluss` nennt Jahre aus einem beschlossenen Haushalt, den der
+Langexport noch nicht enthält: Sie haben nur Ansätze, und `genehmigt` bleibt
+`null`, bis die Genehmigung da ist.
 
 **Ableitungsregeln** (falls selbst erzeugt): `ea` = `E`, wenn die erste Ziffer
 der GRZ 0–3 ist, sonst `A`. `haushalt` = `vermoegen`, wenn die erste GRZ-Ziffer
@@ -103,7 +110,7 @@ nach `data/` legen → fertig (kein Build).
   vpi_monat: { "2025-12": 122.7, … } }` für Pro-Kopf- und Inflations-Ansichten. `cpi` ist
   der Jahresdurchschnitt des Verbraucherpreisindex, `vpi_monat` der Index je Monat. Fehlt
   einem Jahr der Durchschnitt, rechnet die App mit dem Mittel seiner Monate bisher, und für
-  das Entwurfsjahr, das noch keinen Monat hat, mit dem jüngsten Monat. Die Pfeile der
+  ein kommendes Jahr, das noch keinen Monat hat, mit dem jüngsten Monat. Die Pfeile der
   Gesamtliste rechnen mit dem Stand zum Jahresbeginn (Dezember des Vorjahres), solange der
   fehlt, mit dem jüngsten Monat.
 - **`data/labels.json`** — `{ abschnitt: { "21": "Schulen" }, unterabschnitt: { … } }`
@@ -163,15 +170,22 @@ nach `data/` legen → fertig (kein Build).
   die `budget.json` noch nicht kennt, im selben Schema. Die App hängt das Jahr
   beim Laden an und kennzeichnet es überall als Entwurf, öffnet aber auf dem
   letzten beschlossenen Jahr; nur die Gesamtliste beginnt mit dem Entwurf.
-  Steht das Jahr selbst in `budget.json`, gilt die Datei nicht mehr. Erzeugt von
-  `etl/entwurf.py` aus `haushaltsplaene/arbeitsplan/`.
+  Steht das Jahr selbst in `budget.json`, löscht `etl/entwurf.py` die Datei, und
+  die App übergeht eine übrig gebliebene. Erzeugt von `etl/entwurf.py` aus
+  `haushaltsplaene/arbeitsplan/`.
+- **`data/finanzplan.json`** — der Finanzplan des Folgejahres aus dem
+  beschlossenen Haushalt: `{ jahr, quelle, ansatz: { <hhst_id>: € } }`. Er ist
+  nicht beschlossen, die Gesamtliste zeigt ihn nur in der Ratsversion. Gibt es
+  einen Entwurf, gilt dessen Finanzplan. Erzeugt von `etl/ingest.py`.
 - **`data/erlaeuterungen.json`** — die Erläuterungen der Kämmerei aus dem
+  beschlossenen Haushalt oder, gibt es einen für ein späteres Jahr, aus dem
   Arbeitsplan, so weit gesichtet: `{ jahr, stand, quelle, stellen: { <hhst_id>:
   { text?: [ … ], such?: [ … ] } } }`. `text` steht wörtlich und nur, wo er
   gezeigt wird, Namen von Firmen und Fachsoftware durch ihre Art in eckigen
   Klammern ersetzt; `such` sind Suchwörter. Die Sichtung steht in
-  `etl/erlaeuterungen.yaml`, erzeugt von `etl/erlaeuterungen.py`. Ohne die Datei
-  gibt es keine Erläuterungen und keine Suchwörter.
+  `etl/erlaeuterungen.yaml`, erzeugt von `etl/erlaeuterungen.py`. Den Wortlaut
+  zeigt die App nur zum jüngsten Jahr und nur in der Ratsversion, die Suchwörter
+  gelten immer. Ohne die Datei gibt es keine Erläuterungen und keine Suchwörter.
 
 Alle diese Dateien lassen sich einzeln austauschen; die App lädt sie tolerant
 (fehlt eine, läuft die App ohne das jeweilige Extra weiter).

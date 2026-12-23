@@ -1,11 +1,13 @@
 """
-Die Erläuterungen der Kämmerei zum Entwurf: kurzer und langer Erläuterungstext
-je Haushaltsstelle aus dem Arbeitsplan, so weit sie gesichtet sind.
+Die Erläuterungen der Kämmerei zum jüngsten Jahr: kurzer und langer
+Erläuterungstext je Haushaltsstelle, so weit sie gesichtet sind. Quelle ist der
+beschlossene Haushalt (haushaltsplaene/akdb/<Jahr>.xlsx, siehe etl/ingest.py),
+solange kein Arbeitsplan für ein späteres Jahr vorliegt, sonst der Arbeitsplan.
 
 Gesichtet heißt: etl/erlaeuterungen.yaml entscheidet je Stelle, ob der Text
 gezeigt wird (`zeigen`: true, kurz für nur den kurzen Text, false), und nennt
 Suchwörter, unter denen die Stelle gefunden wird. Gezeigt wird der Text aus
-dem Arbeitsplan, wörtlich. Nennt er Firmen oder Fachsoftware, steht in der
+der Quelle, wörtlich. Nennt er Firmen oder Fachsoftware, steht in der
 YAML unter `text` derselbe Text, die Namen durch ihre Art in eckigen Klammern
 ersetzt, und gezeigt wird dieser. Sonst trägt die YAML nur einen Prüfwert des
 Textes, nicht den Text: Das Repository ist öffentlich. Passt der Prüfwert nicht mehr,
@@ -19,7 +21,7 @@ Output: data/processed/erlaeuterungen.json
 Eigene Datei: Fehlt sie, gibt es in der App keine Erläuterungen und keine
 Suchwörter. Zurücknehmen heißt sie löschen.
 
-Run:  python etl/erlaeuterungen.py   (nach etl/entwurf.py)
+Run:  python etl/erlaeuterungen.py   (nach etl/ingest.py und etl/entwurf.py)
 """
 from __future__ import annotations
 
@@ -30,17 +32,31 @@ from pathlib import Path
 import yaml
 
 from entwurf import BUDGET, quelle, lesen
+from ingest import AKDB
 
 ROOT = Path(__file__).resolve().parent.parent
 SICHTUNG = ROOT / "etl/erlaeuterungen.yaml"
 OUT = ROOT / "data/processed/erlaeuterungen.json"
 
 
-def main():
+def herkunft(budget: dict) -> tuple[Path, int, str, str | None]:
+    """(Datei, Jahr, Stand, Blatt): der beschlossene Haushalt des jüngsten Jahres,
+    Stand ist dann der Tag des Beschlusses; ein Arbeitsplan für ein späteres
+    Jahr geht vor."""
     src, jahr, stand = quelle()
-    crosswalk = json.loads(BUDGET.read_text(encoding="utf-8")).get("crosswalk", {})
+    beschluss = budget["meta"].get("beschluss") or {}
+    j = max(beschluss, key=int, default=None)
+    if j is not None and int(j) >= jahr:
+        return AKDB / beschluss[j]["quelle"], int(j), beschluss[j]["beschlossen"], j
+    return src, jahr, stand, None
+
+
+def main():
+    budget = json.loads(BUDGET.read_text(encoding="utf-8"))
+    src, jahr, stand, blatt = herkunft(budget)
+    crosswalk = budget.get("crosswalk", {})
     roh = {}
-    for hhst, z in lesen(src, jahr).items():
+    for hhst, z in lesen(src, jahr, blatt).items():
         glz, grz = hhst.split(".")
         kurz, lang = text_roh(z["kurz"]), text_roh(z["lang"])
         if kurz or lang:
@@ -56,7 +72,7 @@ def main():
             continue
         if s.get("pruef") != pruefwert(t["kurz"], t["lang"]):
             zahl["veraltet"] += 1
-            print(f"   veraltet {hhst}: Text im Arbeitsplan geändert, neu sichten")
+            print(f"   veraltet {hhst}: Text in {src.name} geändert, neu sichten")
             continue
         eintrag: dict = {}
         if s.get("zeigen") is True and s.get("text"):

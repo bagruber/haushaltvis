@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { latestYear, useData } from "@/lib/data";
+import { latestYear, nurPlanJahre, ungenehmigt, useData } from "@/lib/data";
 import { fmtDatum } from "@/lib/format";
 
 export function Footer() {
@@ -24,8 +24,9 @@ export function Footer() {
           Beträge stammen unverändert aus den Haushaltsdaten der Stadt.
         </p>
         <p>
-          Datengrundlage: Haushaltspläne (Kameralistik), Jahre {b ? `${b.meta.years[0]}–${latestYear(b)}` : "ab 2016"}. Für
-          das laufende Jahr nur der Plan.
+          Datengrundlage: Haushaltspläne (Kameralistik), Jahre {b ? `${b.meta.years[0]}–${latestYear(b)}` : "ab 2016"}. Für{" "}
+          {b ? nurPlanJahre(b) : "das laufende Jahr"} nur der Plan.
+          {b && ungenehmigt(b).map((u) => ` Den Haushalt ${u.jahr} hat der Stadtrat am ${fmtDatum(u.beschlossen)} beschlossen, genehmigt ist er noch nicht.`)}
           {e && ` Dazu ${e.jahr} als Entwurf aus dem Arbeitsplan der Kämmerei, Stand ${fmtDatum(e.stand)}.`}
         </p>
       </div>

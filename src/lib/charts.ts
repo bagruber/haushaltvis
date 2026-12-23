@@ -4,28 +4,24 @@ import { fmtEur, fmtPct } from "./format";
 export const jahrText = (y: number, entwurf: number | undefined) => (y === entwurf ? `${y} (Entwurf)` : String(y));
 
 /**
- * Die Jahresachse eines Diagramms. Ist das letzte Jahr ein Entwurf, steht das
- * unter der Zahl, und die Zahl selbst bleibt stehen: Bei zwölf Jahren ließe
- * ECharts sonst gerade sie weg. Sonst jede zweite Zahl wie bisher, am Telefon
- * jede fünfte, vom Entwurf aus gezählt.
+ * Die Jahresachse eines Diagramms. Das jüngste Jahr bleibt immer stehen: Bei
+ * zwölf Jahren ließe ECharts sonst gerade es weg. Ist es ein Entwurf, steht das
+ * unter der Zahl. Sonst jede zweite Zahl wie bisher, am Telefon jede fünfte,
+ * vom jüngsten Jahr aus gezählt.
  */
 export function jahresAchse(years: number[], entwurf: number | undefined, breit: boolean, extra: { boundaryGap?: boolean } = {}) {
-  const e = entwurf == null ? -1 : years.indexOf(entwurf);
+  const letzter = years.length - 1;
   return {
     type: "category" as const,
     data: years.map(String),
     ...extra,
-    ...(e >= 0
-      ? {
-          axisLabel: {
-            formatter: (v: string) => (v === String(entwurf) ? `${v}\n{e|Entwurf}` : v),
-            rich: { e: { fontSize: 10, lineHeight: 15, color: "#8a8170" } },
-            interval: breit ? (i: number) => i % 2 === 0 || i === e : (i: number) => (e - i) % 5 === 0,
-            // Ohne Rand steht die letzte Zahl auf der Kante und würde halb abgeschnitten.
-            ...(extra.boundaryGap === false ? { alignMaxLabel: "right" as const } : {}),
-          },
-        }
-      : {}),
+    axisLabel: {
+      formatter: (v: string) => (v === String(entwurf) ? `${v}\n{e|Entwurf}` : v),
+      rich: { e: { fontSize: 10, lineHeight: 15, color: "#8a8170" } },
+      interval: breit ? (i: number) => i % 2 === 0 || i === letzter : (i: number) => (letzter - i) % 5 === 0,
+      // Ohne Rand steht die letzte Zahl auf der Kante und würde halb abgeschnitten.
+      ...(extra.boundaryGap === false ? { alignMaxLabel: "right" as const } : {}),
+    },
   };
 }
 

@@ -15,7 +15,7 @@ Output: data/processed/entwurf.json
 
 Eigene Datei, nicht in budget.json: budget.json bleibt der beschlossene Stand
 (DATENFORMAT.md). Die App hängt den Entwurf beim Laden als weiteres Jahr an.
-Steht der beschlossene Haushalt im Langexport, wird diese Datei gelöscht.
+Steht das Jahr beschlossen in budget.json, löscht dieses Skript die Datei.
 
 Run:  python etl/entwurf.py
 """
@@ -64,10 +64,11 @@ def text(v) -> str | None:
     return s or None
 
 
-def lesen(src: Path, jahr: int):
-    """Haushaltsstelle -> Zeile des Blatts „Arbeitsplan <jahr>“, wie geschrieben."""
+def lesen(src: Path, jahr: int, blatt: str | None = None):
+    """Haushaltsstelle -> Zeile des Blatts „Arbeitsplan <jahr>“, wie geschrieben.
+    Der Export des beschlossenen Haushalts hat dieselben Spalten im Blatt „<jahr>“."""
     wb = openpyxl.load_workbook(src, read_only=True, data_only=True)
-    ws = wb[f"Arbeitsplan {jahr}"]
+    ws = wb[blatt or f"Arbeitsplan {jahr}"]
     it = ws.iter_rows(values_only=True)
     idx = header_map(next(it))
     c = {
@@ -97,10 +98,10 @@ def main():
     src, jahr, stand = quelle()
     budget = json.loads(BUDGET.read_text(encoding="utf-8"))
     if jahr in budget["meta"]["years"]:
-        raise SystemExit(
-            f"{jahr} steht schon in budget.json ({budget['meta']['source']}).\n"
-            f"Der Entwurf ist überholt: {OUT.relative_to(ROOT)} löschen und den Arbeitsplan ins Archiv legen."
-        )
+        # Der Arbeitsplan bleibt liegen: zwischenstand.py liest daraus das laufende Jahr.
+        OUT.unlink(missing_ok=True)
+        print(f"{jahr} ist beschlossen und steht in budget.json, der Entwurf entfällt ({OUT.relative_to(ROOT)} entfernt).")
+        return
     crosswalk = budget.get("crosswalk", {})
     bekannt = budget["posten"]
     zeilen = lesen(src, jahr)

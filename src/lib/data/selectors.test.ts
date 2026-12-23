@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Budget, Data, EntwurfDatei, Erlaeuterungen, Themes, Zwischenstand } from "./types";
-import { abschnittName, factsOfYear, factsOfHhst, postenOfGlz, latestYear, mitEntwurf } from "./core";
+import { abschnittName, factsOfYear, factsOfHhst, postenOfGlz, latestYear, mitEntwurf, jahreOhneAbschluss, nurPlanSatz } from "./core";
 import type { SearchItem } from "./selectors";
 import {
   bereichSeries,
@@ -147,6 +147,8 @@ describe("expenseShareByPrimaryTheme (Wofür zahle ich?)", () => {
 });
 
 describe("netBurdenByEinzelplan (Wofür zahle ich?)", () => {
+  // Die Fälle unten (Überschuss in 88, Zuschussbedarf in 81) sind die von 2026.
+  const year = 2026;
   const anteile = netBurdenByEinzelplan(data, year);
   const kreisumlage = anteile.find((s) => /Kreisumlage/.test(s.label))!;
 
@@ -768,9 +770,10 @@ describe.skipIf(!data.zwischenstand.length)("Zwischenstand (Stichtag, laufendes 
   const marke = (s: { zwischen?: { jahr: number; soll: number; ist: number }[] }, jahr = zs.jahr) =>
     s.zwischen?.find((z) => z.jahr === jahr);
 
-  it("der jüngste Stichtag liegt im Jahr, das nur einen Plan hat", () => {
-    expect(zs.jahr).toBe(latestYear(budget));
-    expect(data.zwischenstand.at(-1)!.jahr).toBe(latestYear(budget));
+  it("der jüngste Stichtag liegt im laufenden Jahr, dem ersten ohne Abschluss", () => {
+    const laufend = Math.min(...planJahre(data));
+    expect(zs.jahr).toBe(laufend);
+    expect(data.zwischenstand.at(-1)!.jahr).toBe(laufend);
     expect(zs.stichtag.startsWith(String(zs.jahr))).toBe(true);
     for (const f of budget.facts.filter((x) => x.year === zs.jahr)) {
       expect(f.ergebnis, `${f.hhst_id} hat ein Ergebnis im laufenden Jahr`).toBe(null);
@@ -908,6 +911,41 @@ describe.skipIf(!entwurf)("Entwurf (entwurf.json als weiteres Jahr)", () => {
     const spaeter = { ...beschlossen, meta: { ...beschlossen.meta, years: [...beschlossen.meta.years, e.jahr] } };
     expect(mitEntwurf(spaeter, e)).toBe(spaeter);
     expect(mitEntwurf(beschlossen, null)).toBe(beschlossen);
+  });
+});
+
+describe.skipIf(!beschlossen.meta.beschluss)("Beschlossen vor dem Langexport (akdb/<Jahr>.xlsx)", () => {
+  const [[j, b]] = Object.entries(beschlossen.meta.beschluss ?? { 0: null });
+  const jahr = Number(j);
+
+  it("nur der Ansatz, ohne Ergebnis, jede Zeile auch mit 0 €", () => {
+    const fakten = factsOfYear(beschlossen, jahr);
+    expect(fakten.length).toBeGreaterThan(0);
+    expect(fakten.every((f) => f.ergebnis == null && f.provisional)).toBe(true);
+    expect(fakten.some((f) => f.ansatz === 0)).toBe(true);
+  });
+
+  it("ausgeglichen: Einnahmen = Ausgaben, je Haushalt", () => {
+    const t = { verwaltung: { E: 0, A: 0 }, vermoegen: { E: 0, A: 0 } };
+    for (const f of factsOfYear(beschlossen, jahr)) {
+      const p = beschlossen.posten[f.hhst_id];
+      t[p.haushalt][p.ea] += f.ansatz ?? 0;
+    }
+    expect(t.verwaltung.E).toBeCloseTo(t.verwaltung.A, 2);
+    expect(t.vermoegen.E).toBeCloseTo(t.vermoegen.A, 2);
+  });
+
+  it("die App öffnet darauf; das laufende Jahr davor bleibt ohne Ist", () => {
+    expect(latestYear(beschlossen)).toBe(jahr);
+    expect(jahreOhneAbschluss(beschlossen)).toEqual([jahr - 1, jahr]);
+  });
+
+  it("der Satz unter den Zeitreihen nennt beide Planjahre und, solange sie aussteht, die Genehmigung", () => {
+    const satz = nurPlanSatz(beschlossen);
+    expect(satz.startsWith(`Für ${jahr - 1} und ${jahr} nur der Plan.`)).toBe(true);
+    expect(satz.includes(`${jahr} ist beschlossen, aber noch nicht genehmigt.`)).toBe(!b?.genehmigt);
+    const genehmigt = { ...beschlossen, meta: { ...beschlossen.meta, beschluss: { [j]: { ...b!, genehmigt: "2027-02-01" } } } };
+    expect(nurPlanSatz(genehmigt)).toBe(`Für ${jahr - 1} und ${jahr} nur der Plan.`);
   });
 });
 

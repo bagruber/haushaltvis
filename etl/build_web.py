@@ -198,9 +198,19 @@ def main():
         (DST / "entwurf.json").unlink(missing_ok=True)
         print("entwurf.json   -> kein Entwurf, das Jahr bleibt aus")
 
-    # Erläuterungen der Kämmerei: optional, ohne Entwurf ohne Sinn (etl/erlaeuterungen.py).
+    # Finanzplan des Folgejahres zum beschlossenen Haushalt, nur für die
+    # Ratsversion (etl/ingest.py); im Entwurf steht er in entwurf.json.
+    fpl = SRC / "finanzplan.json"
+    if fpl.exists():
+        (DST / "finanzplan.json").write_bytes(fpl.read_bytes())
+        print(f"finanzplan.json -> Finanzplan {json.loads(fpl.read_text(encoding='utf-8'))['jahr']}")
+    else:
+        (DST / "finanzplan.json").unlink(missing_ok=True)
+
+    # Erläuterungen der Kämmerei: optional (etl/erlaeuterungen.py). Den Wortlaut
+    # zeigt die App nur zum jüngsten Jahr, die Suchwörter gelten immer.
     erl = SRC / "erlaeuterungen.json"
-    if entwurf and erl.exists():
+    if erl.exists():
         doc = json.loads(erl.read_text(encoding="utf-8"))
         (DST / "erlaeuterungen.json").write_text(
             json.dumps(doc, ensure_ascii=False, separators=(",", ":")),

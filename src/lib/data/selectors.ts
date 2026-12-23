@@ -8,7 +8,7 @@ import { VERWEISE } from "../suchverweise";
 import { incomeCategory, isInternal } from "../kameral.mjs";
 import { kennung } from "../kennung.mjs";
 import { EINNAHMEART_COLOR } from "../marke.mjs";
-import { abschnittName, groupLabel, factsOfYear, factsOfHhst, postenOfGlz } from "./core";
+import { abschnittName, groupLabel, factsOfYear, factsOfHhst, postenOfGlz, jahreOhneAbschluss } from "./core";
 import { shades, GOLD_BASE, ZUSCHUSS_RED, EINZELPLAN_COLORS } from "../colors";
 import { MONATE } from "../format";
 
@@ -331,12 +331,12 @@ export function preisBasis(ctx: Context, jahr: number): number {
   return jahre.length ? Math.max(...jahre) : jahr;
 }
 
-/** „in Preisen von 2026 (Januar bis Oktober)“, dazu, womit das Entwurfsjahr rechnet. */
-export function preisText(ctx: Context, jahr: number, entwurf?: number): string {
+/** „in Preisen von 2026 (Januar bis Oktober)“, dazu, womit das kommende Jahr rechnet, wenn es noch keinen Monat hat. */
+export function preisText(ctx: Context, jahr: number, kommend?: number): string {
   const b = preisBasis(ctx, jahr);
   const p = preisstand(ctx, b);
-  const e = entwurf != null ? preisstand(ctx, entwurf) : null;
-  return `in Preisen von ${b}` + (p?.monate ? ` (${p.monate})` : "") + (e?.ersatz ? `, ${entwurf} zu Preisen vom ${e.monate}` : "");
+  const e = kommend != null ? preisstand(ctx, kommend) : null;
+  return `in Preisen von ${b}` + (p?.monate ? ` (${p.monate})` : "") + (e?.ersatz ? `, ${kommend} zu Preisen vom ${e.monate}` : "");
 }
 
 /**
@@ -1353,9 +1353,7 @@ export function istOderPlan(f: Fact): number | null {
 
 /** Jahre ohne Jahresabschluss: dort steht der Ansatz, und die Oberfläche sagt es. */
 export function planJahre(data: Data): Set<number> {
-  const offen = new Set(data.budget.meta.years);
-  for (const f of data.budget.facts) if (abgeschlossen(f)) offen.delete(f.year);
-  return offen;
+  return new Set(jahreOhneAbschluss(data.budget));
 }
 
 /** Ergebnis, wo es eines gibt, sonst der Ansatz: eine Reihe aus dem, was galt. */

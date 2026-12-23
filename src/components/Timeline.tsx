@@ -117,7 +117,7 @@ export function Timeline({ laufend, invest, einnahmen, mode, context, baseYear, 
     const rechenzeile =
       [
         mode.perCapita && "€ je Einwohner",
-        mode.real && preisText(context, baseYear, lf.entwurf),
+        mode.real && preisText(context, baseYear, lf.years.at(-1)),
         netto && "Eigenanteil nach Abzug der Einnahmen",
       ]
         .filter(Boolean)
@@ -332,6 +332,7 @@ export function Timeline({ laufend, invest, einnahmen, mode, context, baseYear, 
 
     const unterzeile = new Map([...standJe].map(([j, t]) => [j, `Stand ${t}`]));
     if (eIndex >= 0) unterzeile.set(String(lf.entwurf), "Entwurf");
+    const letzter = lf.years.length - 1;
 
     const option: EChartsOption = {
       // Eigener Formatter, damit die Rauten-Zeilen nur im Jahr des
@@ -373,28 +374,20 @@ export function Timeline({ laufend, invest, einnahmen, mode, context, baseYear, 
       xAxis: {
         type: "category",
         data: laufend.years.map(String),
-        // Nur setzen, wenn es einen Stichtag oder Entwurf gibt: ein ausdrückliches
-        // `undefined` löscht in ECharts die Standardwerte, und die Jahreszahlen
-        // verschwinden.
-        ...(unterzeile.size
-          ? {
-              axisLabel: {
-                formatter: (v: string) => (unterzeile.has(v) ? `${v}\n{stand|${unterzeile.get(v)}}` : v),
-                rich: { stand: { fontSize: 10, lineHeight: 15, color: "#8a8170" } },
-                // Jedes zweite Jahr wie sonst, dazu immer der Stand und der
-                // Entwurf: Sonst fällt gerade das letzte Jahr weg. Am Telefon
-                // reicht der Platz für jedes fünfte, gezählt vom Stand aus, denn
-                // dort trägt die Achse den Stichtag; den Entwurf sagen Legende
-                // und eckiger Punkt.
-                interval: breit
-                  ? (i: number) => i % 2 === 0 || i === zwIndex || i === eIndex
-                  : (i: number) => {
-                      const anker = zwIndex >= 0 ? zwIndex : eIndex;
-                      return i <= anker && (anker - i) % 5 === 0;
-                    },
+        axisLabel: {
+          formatter: (v: string) => (unterzeile.has(v) ? `${v}\n{stand|${unterzeile.get(v)}}` : v),
+          rich: { stand: { fontSize: 10, lineHeight: 15, color: "#8a8170" } },
+          // Jedes zweite Jahr wie sonst, dazu immer der Stand und das jüngste
+          // Jahr, ob Entwurf oder beschlossen: Sonst fällt gerade es weg. Am
+          // Telefon reicht der Platz für jedes fünfte, gezählt vom Stand aus,
+          // denn dort trägt die Achse den Stichtag; ohne Stand vom jüngsten Jahr.
+          interval: breit
+            ? (i: number) => i % 2 === 0 || i === zwIndex || i === letzter
+            : (i: number) => {
+                const anker = zwIndex >= 0 ? zwIndex : letzter;
+                return i <= anker && (anker - i) % 5 === 0;
               },
-            }
-          : {}),
+        },
       },
       yAxis: {
         type: "value",

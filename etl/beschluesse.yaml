@@ -1,0 +1,16 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Beschlossene Haushalte, die der Langexport noch nicht enthält.
+#
+# Je Jahr liegt ein Export der AKDB als haushaltsplaene/akdb/<Jahr>.xlsx bereit
+# (Blatt <Jahr>, eine Zeile je Haushaltsstelle). etl/ingest.py nimmt daraus nur
+# den Ansatz. Wann der Stadtrat beschlossen hat und ob die Genehmigung da ist,
+# steht nicht in der Datei, deshalb hier.
+#
+# beschlossen: Tag des Beschlusses im Stadtrat
+# genehmigt:   Tag der Genehmigung; leer heißt, sie steht noch aus, und die App
+#              sagt das überall, wo das Jahr erscheint.
+# ─────────────────────────────────────────────────────────────────────────────
+
+2027:
+  beschlossen: 2026-12-16
+  genehmigt:

@@ -36,7 +36,9 @@ export function PostenDetail() {
         (lauf.wegSeit === entwurf ? `im Entwurf ${lauf.wegSeit} nicht mehr vorhanden` : `nicht mehr vorhanden seit ${lauf.wegSeit}`),
     ].filter((x): x is string => !!x);
     const erl = data.erlaeuterungen;
-    const erlaeuterung = erl?.stellen[id]?.text ? { text: erl.stellen[id].text!, jahr: erl.jahr, stand: erl.stand } : null;
+    const erlaeuterung = erl?.stellen[id]?.text
+      ? { text: erl.stellen[id].text!, jahr: erl.jahr, stand: erl.stand, beschluss: data.budget.meta.beschluss?.[String(erl.jahr)] }
+      : null;
     return { p, series, crumb, tags, events, hasContext, baseYear, lebenszeichen, erlaeuterung };
   }, [data, id]);
 
@@ -87,7 +89,10 @@ export function PostenDetail() {
               stehen geblieben, ihre Beträge passen dann zum alten Ansatz. */}
           <h2 className="text-sm font-semibold">Erläuterung der Kämmerei</h2>
           <p className="text-xs text-ink-muted">
-            aus dem Arbeitsplan {erlaeuterung.jahr}, Stand {fmtDatum(erlaeuterung.stand)}, noch nicht beschlossen
+            {erlaeuterung.beschluss
+              ? `aus dem Haushalt ${erlaeuterung.jahr}, beschlossen am ${fmtDatum(erlaeuterung.beschluss.beschlossen)}` +
+                (erlaeuterung.beschluss.genehmigt ? "" : ", noch nicht genehmigt")
+              : `aus dem Arbeitsplan ${erlaeuterung.jahr}, Stand ${fmtDatum(erlaeuterung.stand)}, noch nicht beschlossen`}
           </p>
           {erlaeuterung.text.map((t) => (
             <p key={t} className="mt-2 whitespace-pre-line text-ink-soft">{t}</p>

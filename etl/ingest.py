@@ -8,13 +8,18 @@ Rechnungsergebnis, Texte, E/A und die Kennung „freiwillige Leistung" enthält.
 Spalten werden über die Kopfzeile erkannt (nicht über feste Positionen), damit
 ein neuer Export derselben Form ohne Anpassung funktioniert.
 
+Dazu beschlossene Jahre, die der Langexport noch nicht hat: je Jahr ein
+Export „<Jahr>.xlsx“ in derselben Ablage, Beschluss und Genehmigung in
+etl/beschluesse.yaml (siehe beschluesse()).
+
 Output: data/processed/budget.json
   {
-    meta:   { generated, years, source, counts },
+    meta:   { generated, years, source, counts, beschluss? },
     posten: { <hhst_id>: { hhst_id, einzelplan, einzelplan_name, glz, grz,
                            glz_text, grz_text, kontotext, ea, haushalt, freiwillig } },
     facts:  [ { hhst_id, year, ansatz, ergebnis, provisional } ]
   }
+und data/processed/finanzplan.json, nur solange es ein solches Jahr gibt.
 
 Run:  python etl/ingest.py
 """
@@ -23,13 +28,17 @@ from __future__ import annotations
 import json
 import re
 import datetime as dt
+from collections import defaultdict
 from pathlib import Path
 
 import openpyxl
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 AKDB = ROOT / "haushaltsplaene/akdb"
+BESCHLUESSE = ROOT / "etl/beschluesse.yaml"
 OUT = ROOT / "data/processed/budget.json"
+FINANZPLAN = ROOT / "data/processed/finanzplan.json"
 
 
 def quelle() -> Path:
@@ -195,6 +204,48 @@ def ingest(posten: dict, facts: list, src: Path):
     return n, sorted(years), maxy
 
 
+def beschluesse(posten: dict, facts: list, ab: int) -> tuple[dict, dict | None]:
+    """Beschlossene Jahre nach dem Langexport: haushaltsplaene/akdb/<Jahr>.xlsx,
+    Blatt <Jahr>, eine Zeile je Haushaltsstelle. Übernommen wird nur der Ansatz
+    des Jahres; ein Ergebnis gibt es noch nicht, das Jahr hat nicht begonnen.
+    Aus dem jüngsten dazu der Finanzplan des Folgejahres, beschlossen ist er
+    nicht, er dient der Ratsversion zur Recherche."""
+    termine = yaml.safe_load(BESCHLUESSE.read_text(encoding="utf-8")) or {}
+    meta: dict = {}
+    fpl = None
+    for f in sorted(AKDB.glob("[0-9][0-9][0-9][0-9].xlsx")):
+        jahr = int(f.stem)
+        if jahr <= ab:
+            continue
+        t = termine.get(jahr) or {}
+        if not t.get("beschlossen"):
+            raise SystemExit(f"{f.name}: Für {jahr} steht kein Beschlussdatum in {BESCHLUESSE.relative_to(ROOT)}.")
+        wb = openpyxl.load_workbook(f, read_only=True, data_only=True)
+        it = wb[str(jahr)].iter_rows(values_only=True)
+        idx = header_map(next(it))
+        c_glz, c_grz = find(idx, "glz"), find(idx, "grz")
+        c_glzt, c_grzt, c_konto = find(idx, "glz_text"), find(idx, "grz_text"), find(idx, "kontotext")
+        c_ans, c_fpl = find(idx, f"ansatz_{jahr}"), find(idx, f"fpl-{jahr + 1}")
+        plan = {}
+        for r in it:
+            glz, grz = code(r[c_glz]), code(r[c_grz])
+            if not glz or not grz:
+                continue
+            hhst = register(posten, glz, grz, r[c_glzt], r[c_grzt], r[c_konto])
+            # Leer heißt nichts geplant: die Datei hat für jede Stelle eine Zeile.
+            facts.append({"hhst_id": hhst, "year": jahr, "ansatz": num(r[c_ans]) or 0.0,
+                          "ergebnis": None, "provisional": True})
+            plan[hhst] = num(r[c_fpl]) or 0.0
+        wb.close()
+        meta[str(jahr)] = {
+            "quelle": f.name,
+            "beschlossen": str(t["beschlossen"]),
+            "genehmigt": str(t["genehmigt"]) if t.get("genehmigt") else None,
+        }
+        fpl = {"jahr": jahr + 1, "quelle": f.name, "ansatz": plan}
+    return meta, fpl
+
+
 RE_OLD = re.compile(r"bis\s*2022\s*-?\s*(\d{4,6})", re.I)   # text on NEW code names the OLD code
 RE_NEW = re.compile(r"ab\s*202[23]\s*-?\s*(\d{4,6})", re.I)  # text on OLD code names the NEW code
 
@@ -261,19 +312,23 @@ def main():
     facts: list = []
     src = quelle()
     n, years, maxy = ingest(posten, facts, src)
+    beschluss, fpl = beschluesse(posten, facts, maxy)
     crosswalk = build_crosswalk(posten)
     n_remap = apply_crosswalk(posten, facts, crosswalk)
 
+    meta = {
+        "generated": dt.datetime.now().isoformat(timespec="seconds"),
+        "years": sorted({f["year"] for f in facts}),
+        "source": src.name,
+        "counts": {"posten": len(posten), "facts": len(facts),
+                   "crosswalk_codes": len(crosswalk), "facts_remapped": n_remap,
+                   "freiwillig": sum(1 for p in posten.values() if p["freiwillig"])},
+        "note": f"Ergebnis {maxy} ist vorläufiger Ist-Vollzug, nicht endgültige RechErg.",
+    }
+    if beschluss:
+        meta["beschluss"] = beschluss
     out = {
-        "meta": {
-            "generated": dt.datetime.now().isoformat(timespec="seconds"),
-            "years": sorted({f["year"] for f in facts}),
-            "source": src.name,
-            "counts": {"posten": len(posten), "facts": len(facts),
-                       "crosswalk_codes": len(crosswalk), "facts_remapped": n_remap,
-                       "freiwillig": sum(1 for p in posten.values() if p["freiwillig"])},
-            "note": f"Ergebnis {maxy} ist vorläufiger Ist-Vollzug, nicht endgültige RechErg.",
-        },
+        "meta": meta,
         "crosswalk": crosswalk,
         "posten": posten,
         "facts": facts,
@@ -281,12 +336,25 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 
+    if fpl:
+        umgehaengt: dict[str, float] = defaultdict(float)
+        for h, v in fpl["ansatz"].items():
+            glz, grz = h.split(".")
+            umgehaengt[f"{crosswalk.get(glz, glz)}.{grz}"] += v
+        fpl["ansatz"] = {h: round(v, 2) for h, v in sorted(umgehaengt.items())}
+        FINANZPLAN.write_text(json.dumps(fpl, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    else:
+        FINANZPLAN.unlink(missing_ok=True)
+
     # Verification
     print(f"posten={len(posten)} facts={len(facts)} years={years} (provisorisch: {maxy})")
+    for j, b in beschluss.items():
+        print(f"beschlossen {j}: {b['quelle']}, am {b['beschlossen']}, genehmigt {b['genehmigt'] or 'noch nicht'}")
+    if fpl:
+        print(f"Finanzplan {fpl['jahr']}: {len(fpl['ansatz'])} Stellen -> {FINANZPLAN.relative_to(ROOT)}")
     print(f"crosswalk: {len(crosswalk)} alte Codes -> neu, {n_remap} Fakten umgehängt")
     print(f"freiwillige Leistungen: {sum(1 for p in posten.values() if p['freiwillig'])} Posten")
-    from collections import defaultdict
-    for probe in (2020, 2024):
+    for probe in (2020, 2024, *map(int, beschluss)):
         by = defaultdict(float)
         for f in facts:
             if f["year"] == probe and f["ansatz"]:

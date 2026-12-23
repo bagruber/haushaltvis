@@ -66,8 +66,8 @@ Aus den AKDB-Excel-Exporten der Stadt (`haushaltsplaene/`) werden statische
 JSONs gebaut. Alles skriptbasiert und reproduzierbar:
 
 ```bash
-python etl/ingest.py     # Excel → kanonische Faktentabelle (data/processed/budget.json)
-python etl/entwurf.py    # Arbeitsplan → Entwurf des kommenden Jahres (entwurf.json)
+python etl/ingest.py     # Excel → kanonische Faktentabelle (data/processed/budget.json), dazu finanzplan.json
+python etl/entwurf.py    # Arbeitsplan → Entwurf des kommenden Jahres (entwurf.json), entfällt nach dem Beschluss
 python etl/erlaeuterungen.py  # gesichtete Erläuterungen der Kämmerei (erlaeuterungen.json)
 python etl/classify.py   # Themen-Zuordnung laut etl/taxonomy.yaml
 python etl/zwischenstand.py   # Stichtags-Auswertungen (zwischenstand.json)
@@ -79,8 +79,16 @@ python etl/review_taxonomy.py  # Thema → Bereich → Einrichtung (Review-Markd
 
 Von Hand pflegbar (kein Code nötig): `etl/taxonomy.yaml` (Themen + Zuordnung),
 `etl/labels.yaml` (Bereichsnamen), `etl/context.yaml` (Einwohner + Inflation),
-`etl/einleitungen.yaml` (Einzelplan-Texte), `etl/glossar.yaml`, `etl/events.yaml`.
+`etl/einleitungen.yaml` (Einzelplan-Texte), `etl/glossar.yaml`, `etl/events.yaml`,
+`etl/beschluesse.yaml` (wann ein Haushalt beschlossen und genehmigt wurde).
 Ein neuer Jahrgang: Excel ablegen → `npm run data` → committen.
+
+Ein beschlossener Haushalt, den der Langexport noch nicht enthält, kommt als
+`haushaltsplaene/akdb/<Jahr>.xlsx` (Blatt `<Jahr>`, Spalten wie im Arbeitsplan)
+und mit dem Beschlussdatum in `etl/beschluesse.yaml`. Er bringt nur Ansätze.
+Solange `genehmigt` leer ist, sagt die App „beschlossen, aber noch nicht
+genehmigt“; das Datum der Genehmigung dort nachtragen. Sobald ein Langexport
+das Jahr enthält, gilt der.
 
 ## Einmal bauen, dann Dateien tauschen
 
@@ -96,7 +104,8 @@ Standard-Zuordnung). Schema und Ablauf: **[DATENFORMAT.md](DATENFORMAT.md)**.
 ```
 etl/             Python-Daten-Pipeline + editierbare YAMLs
 haushaltsplaene/ AKDB-Quell-Exporte (Excel/PDF) — lokal, NICHT im Repo
-  akdb/          Langexporte, liest etl/ingest.py (jüngstes Endjahr gewinnt)
+  akdb/          Langexporte, liest etl/ingest.py (jüngstes Endjahr gewinnt),
+                 dazu <Jahr>.xlsx: beschlossene Haushalte nach dem Langexport
   zwischenstand/ Stichtags-Auswertungen, liest etl/zwischenstand.py (alle)
   arbeitsplan/   Arbeitsplan der Kämmerei, liest etl/entwurf.py (jüngster Stand)
   archiv/        frühere Entwürfe und Einzelauswertungen

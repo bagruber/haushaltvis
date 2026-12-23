@@ -100,8 +100,9 @@ export function loadData(): Promise<Data> {
       // Die Bürgerversion liefert beides nicht aus und fragt auch nicht danach.
       buerger ? { staende: [] } : optional<{ staende: import("./types").Zwischenstand[] }>("data/zwischenstand.json", { staende: [] }),
       buerger ? null : optional<EntwurfDatei | null>("data/entwurf.json", null),
+      buerger ? null : optional<Data["finanzplan"] | null>("data/finanzplan.json", null),
       optional<Erlaeuterungen | null>("data/erlaeuterungen.json", null),
-    ]).then(([beschlossen, themes, ev, labels, context, einleitungen, glossar, aggregatoren, zuordnung, zwischenstand, entwurf, erlaeuterungen]) => {
+    ]).then(([beschlossen, themes, ev, labels, context, einleitungen, glossar, aggregatoren, zuordnung, zwischenstand, entwurf, finanzplan, erlaeuterungen]) => {
       const budget = mitEntwurf(beschlossen, entwurf);
       // A dropped-in Zuordnung (from the tool) wins over the baked assignment.
       const merged: Themes =
@@ -118,12 +119,14 @@ export function loadData(): Promise<Data> {
         glossar,
         aggregatoren,
         zwischenstand: zwischenstand.staende ?? [],
-        finanzplan: budget.meta.entwurf ? entwurf?.finanzplan : undefined,
-        // Der Wortlaut der Erläuterungen gehört zum Entwurf: ohne ihn, oder zu
-        // einem anderen Jahr, bleiben nur die Suchwörter. Die beschreiben die
-        // Stelle selbst und gelten über das Jahr hinaus.
+        // Beschlossen ist nur das Jahr selbst, der Finanzplan danach dient der Recherche.
+        finanzplan: (budget.meta.entwurf ? entwurf?.finanzplan : finanzplan) ?? undefined,
+        // Der Wortlaut der Erläuterungen gehört zum jüngsten Jahr, Entwurf oder
+        // Beschluss, und nur in die Ratsversion. Zu einem älteren Jahr bleiben
+        // nur die Suchwörter; die beschreiben die Stelle selbst und gelten über
+        // das Jahr hinaus.
         erlaeuterungen: erlaeuterungen
-          ? erlaeuterungen.jahr === budget.meta.entwurf?.jahr
+          ? !buerger && erlaeuterungen.jahr === Math.max(...budget.meta.years)
             ? erlaeuterungen
             : nurSuchwoerter(erlaeuterungen)
           : undefined,
@@ -178,14 +181,40 @@ export function latestYear(b: Budget): number {
   return Math.max(...b.meta.years.filter((y) => y !== entwurf));
 }
 
+/** Jahre ohne Jahresabschluss: kein endgültiges Ergebnis, nur der Plan. Das laufende und ein schon beschlossenes kommendes. */
+export function jahreOhneAbschluss(b: Budget): number[] {
+  const { factsByYear } = getIndex(b);
+  return b.meta.years.filter((y) => !(factsByYear.get(y) ?? []).some((f) => f.ergebnis != null && !f.provisional));
+}
+
+/** Beschlossene Jahre, deren Genehmigung noch aussteht (etl/beschluesse.yaml). */
+export function ungenehmigt(b: Budget): { jahr: number; beschlossen: string }[] {
+  return Object.entries(b.meta.beschluss ?? {})
+    .filter(([, v]) => !v.genehmigt)
+    .map(([j, v]) => ({ jahr: Number(j), beschlossen: v.beschlossen }));
+}
+
+const aufzaehlen = (xs: number[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} und ${xs.at(-1)}` : String(xs[0]));
+
+/** „2026 und 2027“: die Jahre, für die es nur den beschlossenen Plan gibt, ohne Entwurf. */
+export function nurPlanJahre(b: Budget): string {
+  return aufzaehlen(jahreOhneAbschluss(b).filter((y) => y !== b.meta.entwurf?.jahr));
+}
+
 /**
- * Der Satz unter den Zeitreihen, welche Jahre noch kein Ergebnis haben. Immer
- * das jüngste beschlossene Jahr, nicht das gewählte: 2025 ist abgerechnet,
- * auch wenn jemand es gerade ansieht.
+ * Der Satz unter den Zeitreihen, welche Jahre noch kein Ergebnis haben, und
+ * welches davon noch nicht genehmigt ist. Unabhängig vom gewählten Jahr: 2025
+ * ist abgerechnet, auch wenn jemand es gerade ansieht. Die Bürgerversion nennt
+ * die fehlende Genehmigung nur am Regler, in der Fußzeile und in der Methodik,
+ * nicht unter jeder Grafik.
  */
 export function nurPlanSatz(b: Budget): string {
   const e = b.meta.entwurf?.jahr;
-  return `Für ${latestYear(b)} nur der Plan${e != null ? `, für ${e} der Entwurf` : ""}.`;
+  const offen = buerger ? [] : ungenehmigt(b).map((u) => u.jahr);
+  return (
+    `Für ${nurPlanJahre(b)} nur der Plan${e != null ? `, für ${e} der Entwurf` : ""}.` +
+    (offen.length ? ` ${aufzaehlen(offen)} ${offen.length > 1 ? "sind" : "ist"} beschlossen, aber noch nicht genehmigt.` : "")
+  );
 }
 
 // ── Indexes ─────────────────────────────────────────────────────────────────

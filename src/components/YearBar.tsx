@@ -1,5 +1,5 @@
 import { useLocation } from "react-router-dom";
-import { useData, latestYear } from "@/lib/data";
+import { useData, jahreOhneAbschluss, ungenehmigt } from "@/lib/data";
 import { standardJahr, useYearCtx } from "@/lib/year";
 import { fmtDatum } from "@/lib/format";
 import { NummernSchalter } from "@/lib/nummern";
@@ -39,7 +39,11 @@ export function YearBar({ nummern }: { nummern?: boolean }) {
         {current === entwurf?.jahr ? (
           <span className="text-xs text-ink-muted">(Entwurf, Stand {fmtDatum(entwurf.stand)})</span>
         ) : (
-          current === latestYear(data.budget) && <span className="text-xs text-ink-muted">(nur Plan)</span>
+          jahreOhneAbschluss(data.budget).includes(current) && (
+            <span className="text-xs text-ink-muted">
+              (nur Plan{ungenehmigt(data.budget).some((u) => u.jahr === current) && ", noch nicht genehmigt"})
+            </span>
+          )
         )}
         {year !== null && year !== standard && (
           <button onClick={() => setYear(null)} className="text-xs text-red-600 hover:underline">

@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Budget, Context, Data, EntwurfDatei, Themes, Zwischenstand } from "./types";
-import { latestYear, mitEntwurf } from "./core";
+import { jahreOhneAbschluss, latestYear, mitEntwurf } from "./core";
 import {
   bereinigung,
   gesamtliste,
@@ -38,9 +38,12 @@ const data: Data = {
   glossar: {},
   aggregatoren: {},
   zwischenstand: readOptional<{ staende: Zwischenstand[] }>("zwischenstand.json")?.staende ?? [],
-  finanzplan: entwurf?.finanzplan,
+  // Wie core.ts: zum Entwurf dessen Finanzplan, sonst der zum beschlossenen Jahr.
+  finanzplan: (budget.meta.entwurf ? entwurf?.finanzplan : readOptional<Data["finanzplan"]>("finanzplan.json")) ?? undefined,
 };
 const jahr = latestYear(budget);
+/** Das laufende Jahr: das erste ohne Jahresabschluss. Nach ihm kann schon ein beschlossenes kommen. */
+const laufend = Math.min(...jahreOhneAbschluss(budget));
 const liste = gesamtliste(data, jahr);
 
 describe("Gesamtliste", () => {
@@ -175,13 +178,13 @@ describe("Gesamtliste", () => {
 
   it("unter dem Ansatz steht das Ergebnis, sobald es eines gibt, sonst der jüngste Stand", () => {
     // Abgerechnet: das Ergebnis, auch wenn es zu dem Jahr einen Stand gab.
-    const abgerechnet = gesamtliste(data, jahr);
+    const abgerechnet = gesamtliste(data, laufend);
     expect(abgerechnet.ist.vor).toEqual({ art: "ergebnis" });
-    if (!data.zwischenstand.some((z) => z.jahr === jahr)) return;
+    if (!data.zwischenstand.some((z) => z.jahr === laufend)) return;
     expect(abgerechnet.ist.jahr?.art).toBe("stand");
-    // Das laufende Jahr als Vorjahr des Entwurfs: der jüngste Stand.
-    const neuester = data.zwischenstand.filter((z) => z.jahr === jahr).at(-1)!;
-    const l = gesamtliste(data, jahr + 1);
+    // Das laufende Jahr als Vorjahr des Entwurfs oder des Beschlusses: der jüngste Stand.
+    const neuester = data.zwischenstand.filter((z) => z.jahr === laufend).at(-1)!;
+    const l = gesamtliste(data, laufend + 1);
     expect(l.ist.vor).toEqual({ art: "stand", stichtag: neuester.stichtag });
     const hhst = Object.keys(neuester.werte).find((h) => neuester.werte[h][0] !== neuester.werte[h][1])!;
     const zeile = gesamtlisteZeilen(l).find((x) => x.hhst === hhst)!;

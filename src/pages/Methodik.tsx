@@ -1,6 +1,6 @@
 import { Term } from "@/components/Term";
 import { usePageTitle } from "@/lib/title";
-import { latestYear, useData } from "@/lib/data";
+import { latestYear, nurPlanJahre, preisstand, ungenehmigt, useData } from "@/lib/data";
 import { fmtDatum } from "@/lib/format";
 import { buerger } from "@/lib/variante";
 
@@ -9,6 +9,12 @@ export function Methodik() {
   const { data } = useData();
   const entwurf = data?.budget.meta.entwurf;
   const letztes = data ? latestYear(data.budget) : 2026;
+  // Das Jahr nach dem laufenden hat noch keinen Preisindex und rechnet mit dem jüngsten Monat.
+  const juengstes = data ? Math.max(...data.budget.meta.years) : null;
+  const vorgezogen = data && juengstes != null && preisstand(data.context, juengstes)?.ersatz ? juengstes : null;
+  // Den Wortlaut der Erläuterungen gibt es nur in der Ratsversion (core.ts).
+  const erl = data?.erlaeuterungen;
+  const erlJahr = erl && Object.values(erl.stellen).some((s) => s.text) ? erl.jahr : null;
   return (
     <div className="space-y-6 max-w-2xl">
       <h1 className="headline text-3xl">Methodik & Datengrundlage</h1>
@@ -39,16 +45,28 @@ export function Methodik() {
           Grundlage sind die <Term name="kameralistik">kameralen</Term> Haushaltspläne der
           Stadt Moosburg. Erfasst sind die Jahre 2016–{letztes}, jeweils mit{" "}
           <Term name="ansatz">Ansatz</Term> (Plan) und, soweit vorhanden,{" "}
-          <Term name="ergebnis">Ergebnis</Term> (Ist). Für das laufende Jahr gibt es nur den Plan.
+          <Term name="ergebnis">Ergebnis</Term> (Ist). Für {data ? nurPlanJahre(data.budget) : "das laufende Jahr"} gibt es nur den Plan.
         </p>
+        {data &&
+          ungenehmigt(data.budget).map((u) => (
+            <p key={u.jahr} className="text-ink-soft">
+              Den Haushalt {u.jahr} hat der Stadtrat am {fmtDatum(u.beschlossen)} beschlossen.{" "}
+              <b>Genehmigt ist er noch nicht.</b>
+            </p>
+          ))}
         {entwurf && (
           <p className="text-ink-soft">
             Dazu kommt {entwurf.jahr} als <b>Entwurf</b>: der Arbeitsplan der Kämmerei, Stand{" "}
             {fmtDatum(entwurf.stand)}. Er ist noch nicht beschlossen und überall als Entwurf
-            gekennzeichnet. Wo die Kämmerei dort einen Ansatz erläutert, steht die Erläuterung
-            wörtlich bei der Haushaltsstelle. Ausgelassen sind Vermerke, die ohne Vorwissen
-            missverständlich wären, interne Arbeitsnotizen und Angaben zu Personen. Statt der
-            Namen von Firmen und Fachsoftware steht in eckigen Klammern, was sie sind.
+            gekennzeichnet.
+          </p>
+        )}
+        {erlJahr != null && (
+          <p className="text-ink-soft">
+            Wo die Kämmerei einen Ansatz {erlJahr} erläutert, steht die Erläuterung wörtlich bei
+            der Haushaltsstelle. Ausgelassen sind Vermerke, die ohne Vorwissen missverständlich
+            wären, interne Arbeitsnotizen und Angaben zu Personen. Statt der Namen von Firmen und
+            Fachsoftware steht in eckigen Klammern, was sie sind.
           </p>
         )}
         <p className="text-ink-soft">
@@ -102,7 +120,8 @@ export function Methodik() {
             <b>Inflationsbereinigt</b> heißt: umgerechnet in die Preise eines Jahres, mit dem
             Verbraucherpreisindex im Jahresdurchschnitt. Für das laufende Jahr gibt es den noch
             nicht, dort zählt das Mittel der Monate bisher
-            {entwurf && `, und der Entwurf ${entwurf.jahr} rechnet mit dem jüngsten Monat, also mit den Preisen von heute`}.
+            {vorgezogen != null &&
+              `, und ${vorgezogen === entwurf?.jahr ? "der Entwurf " : ""}${vorgezogen} rechnet mit dem jüngsten Monat, also mit den Preisen von heute`}.
           </li>
           {!buerger && (
             <li>

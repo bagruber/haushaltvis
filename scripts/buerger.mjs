@@ -33,7 +33,7 @@ const stellen = budget.posten
 
 // ── Schneiden ────────────────────────────────────────────────────────────────
 if (!nurPruefen) {
-  for (const name of ['data/entwurf.json', 'data/zwischenstand.json', '404.html']) {
+  for (const name of ['data/entwurf.json', 'data/finanzplan.json', 'data/zwischenstand.json', '404.html']) {
     fs.rmSync(path.join(ordner, name), { force: true })
   }
 
@@ -84,9 +84,9 @@ for (const name of fs.readdirSync(daten)) {
 if (fs.existsSync(path.join(ordner, '404.html'))) fehler.push('404.html ist noch da')
 if (budget.meta.entwurf) fehler.push('budget.json trägt einen Entwurf')
 const neuestes = Math.max(...budget.meta.years)
-if (budget.facts.some((f) => f.year === neuestes && f.ergebnis != null)) {
-  fehler.push(`budget.json hat ein Ist für ${neuestes}, das Jahr läuft noch`)
-}
+// Ohne Abschluss sind das laufende Jahr und ein schon beschlossenes kommendes.
+const laufendMitIst = [...new Set(budget.facts.filter((f) => f.provisional && f.ergebnis != null).map((f) => f.year))]
+for (const j of laufendMitIst) fehler.push(`budget.json hat ein Ist für ${j}, das Jahr ist nicht abgeschlossen`)
 for (const [h, s] of Object.entries(lies(path.join(daten, 'erlaeuterungen.json')).stellen)) {
   if (Object.keys(s).some((k) => k !== 'such')) fehler.push(`erlaeuterungen.json: ${h} trägt mehr als Suchwörter`)
 }

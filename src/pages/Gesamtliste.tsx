@@ -7,6 +7,7 @@ import {
   gesamtliste,
   pfeile,
   standText,
+  ungenehmigt,
   type Bereinigung,
   type GesamtKnoten,
   type GesamtSpalte,
@@ -91,7 +92,15 @@ export function Gesamtliste() {
       zusatz: istJahr(jahr + 1),
       leer: liste.nach == null,
     });
-    return { jahr, vorjahr, liste, spalten, entwurf: jahr === entwurf?.jahr ? entwurf : null, bereinigt: bereinigung(data.context, jahr) };
+    return {
+      jahr,
+      vorjahr,
+      liste,
+      spalten,
+      entwurf: jahr === entwurf?.jahr ? entwurf : null,
+      beschluss: ungenehmigt(data.budget).find((u) => u.jahr === jahr) ?? null,
+      bereinigt: bereinigung(data.context, jahr),
+    };
   }, [data, selYear, pathname]);
 
   // Filtern erst nach dem Baum: der Baum haengt nur am Jahr, die Filter am Tippen.
@@ -149,7 +158,7 @@ export function Gesamtliste() {
   if (error) return <p className="text-red-600">Daten konnten nicht geladen werden.</p>;
   if (!view || !gefiltert) return <Loading />;
 
-  const { liste, spalten, jahr, vorjahr, entwurf, bereinigt } = view;
+  const { liste, spalten, jahr, vorjahr, entwurf, beschluss, bereinigt } = view;
   // Die leere Folgejahr-Spalte ist schmaler; die übrigen tragen unter dem
   // Betrag zwei Zahlen nebeneinander und brauchen die Breite.
   const breite = (s: GesamtSpalte) =>
@@ -181,6 +190,12 @@ export function Gesamtliste() {
           <p>
             <strong className="font-semibold text-ink">{jahr} ist ein Entwurf.</strong> Die Zahlen stammen aus dem
             Arbeitsplan der Kämmerei, Stand {fmtDatum(entwurf.stand)}, und sind noch nicht beschlossen.
+          </p>
+        )}
+        {beschluss && (
+          <p>
+            <strong className="font-semibold text-ink">{jahr} ist beschlossen, aber noch nicht genehmigt.</strong> Der
+            Stadtrat hat den Haushalt am {fmtDatum(beschluss.beschlossen)} beschlossen.
           </p>
         )}
         {vorjahr != null && (

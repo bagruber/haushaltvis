@@ -30,6 +30,8 @@ export interface Budget {
     note?: string;
     /** Set by the loader when data/entwurf.json supplies a draft year (see core.ts). */
     entwurf?: EntwurfStand;
+    /** Beschlossene Jahre, die noch nicht im Langexport stehen (etl/beschluesse.yaml), ISO-Daten. */
+    beschluss?: Record<string, { quelle: string; beschlossen: string; genehmigt: string | null }>;
   };
   posten: Record<string, Posten>;
   facts: Fact[];
@@ -153,8 +155,8 @@ export interface Data {
   aggregatoren: Record<string, Aggregator>;
   /** Vollzug zum Stichtag, nach Jahr und Stichtag aufsteigend — leer, solange es keinen gibt */
   zwischenstand: Zwischenstand[];
-  /** Finanzplan des Jahres nach dem Entwurf, nur mit data/entwurf.json */
+  /** Finanzplan des Folgejahres, aus data/entwurf.json oder data/finanzplan.json; nur Ratsversion */
   finanzplan?: { jahr: number; ansatz: Record<string, number> };
-  /** Erläuterungen der Kämmerei zum Entwurf, nur mit data/erlaeuterungen.json */
+  /** Erläuterungen der Kämmerei zum jüngsten Jahr, nur mit data/erlaeuterungen.json */
   erlaeuterungen?: Erlaeuterungen;
 }
