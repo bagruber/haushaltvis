@@ -53,6 +53,10 @@ jobs:
           node scripts/karten.mjs dist-buerger
           node scripts/buerger.mjs dist-buerger --pruefen
 
+      # Jede Seitenart einmal im Chromium der Vorschaukarten, bevor etwas
+      # hochgeladen wird (scripts/rauchtest.mjs).
+      - run: node scripts/rauchtest.mjs dist-buerger
+
       # Die App nutzt echte Pfade. Adressen mit eigener Vorschaukarte sind
       # Ordner mit index.html, die liefert der Server selbst; alle übrigen
       # ohne Dateiendung gehen an die App. Mit Endung nicht: eine fehlende

@@ -49,6 +49,10 @@ jobs:
         env:
           SITE_URL: https://bagruber.github.io
 
+      # Jede Seitenart einmal im Chromium der Vorschaukarten, bevor etwas
+      # hochgeladen wird (scripts/rauchtest.mjs).
+      - run: pnpm run rauchtest
+
       - name: Sanity-check dist/
         run: |
           echo "── dist root ─────────────────────"
