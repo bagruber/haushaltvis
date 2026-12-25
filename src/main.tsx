@@ -6,6 +6,7 @@ import { YearProvider } from "./lib/year";
 import { NummernProvider } from "./lib/nummern";
 import { AnsichtProvider } from "./lib/teilen";
 import "./index.css";
+import "moosburg-design/bausteine/bausteine.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

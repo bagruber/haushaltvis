@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { seite } from "@/lib/seiten";
 import { buerger } from "@/lib/variante";
 import { Search } from "./Search";
-import { Rose, Stripe } from "./ui";
+import { Rose } from "./ui";
 
 /**
  * Name and icon of every page live in lib/seiten.ts, where the search reads
@@ -37,8 +37,9 @@ function navClass({ isActive }: { isActive: boolean }) {
 }
 
 /**
- * One row: stripe on the top edge, wordmark, navigation, search, "Über das
- * Projekt". Below lg the navigation moves to the tab bar at the bottom.
+ * One row: wordmark, navigation, search, "Über das Projekt". The stripe and
+ * the Betreiberzeile sit above it in Layout and scroll away. Below lg the
+ * navigation moves to the tab bar at the bottom.
  */
 export function Header() {
   const [suche, setSuche] = useState(false);
@@ -49,7 +50,6 @@ export function Header() {
     // No backdrop-blur: it would turn the header into the containing block of
     // the fixed "Über das Projekt" sheet on mobile.
     <header className="sticky top-0 z-40 border-b border-ink-line bg-cream">
-      <Stripe />
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5">
         <Link to="/" className="flex shrink-0 items-center gap-2">
           <Rose className="h-6 w-6 bg-red-700" />
@@ -191,7 +191,7 @@ function UeberDasProjekt() {
               Der Haushalt der Stadt Moosburg an der Isar, verständlich aufbereitet bis zur einzelnen Haushaltsstelle.
             </p>
             <p className="mt-3 rounded-md bg-cream-dark px-3 py-2 text-sm text-ink-soft">
-              Privates Projekt, kein Auftritt der Stadt. Verbindlich ist der offizielle Haushaltsplan.
+              Verbindlich ist der offizielle Haushaltsplan.
             </p>
             <ul className="mt-3 text-[15px]">
               {PROJEKT_LINKS.map(({ to, label, icon: Icon }) => (

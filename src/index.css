@@ -56,10 +56,10 @@ h1, h2, h3, .font-display {
   font-variant-numeric: lining-nums;
 }
 
-/* Height of the sticky header (4 px stripe, 64 px row, 1 px border), so the
-   Stichjahr bar can stick right below it. */
+/* Height of the sticky header (64 px row, 1 px border), so the Stichjahr bar
+   can stick right below it. The stripe sits above the header and scrolls away. */
 :root {
-  --kopf-hoehe: 69px;
+  --kopf-hoehe: 65px;
 }
 
 /* Title of a top-level page. Probe Formsprache, vorläufig (14.09.2026): in

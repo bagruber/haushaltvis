@@ -5,6 +5,8 @@ import { YearBar } from "./YearBar";
 import { YearUrlSync, zeigtJahr } from "@/lib/year";
 import { AnsichtUrlSync } from "@/lib/teilen";
 import { Zaehlung } from "./Zaehlung";
+import { Stripe } from "./ui";
+import betreiberzeile from "moosburg-design/bausteine/betreiberzeile.html?raw";
 
 // Of the year routes, those with lists that can show official numbers. Nicht die
 // Gesamtliste: dort stehen die Nummern immer, ein Schalter waere sinnlos.
@@ -25,6 +27,14 @@ export function Layout() {
       <YearUrlSync />
       <AnsichtUrlSync />
       <Zaehlung />
+      <Stripe />
+      {/* Betreiberzeile aus moosburg-design: a fixed fragment from the package,
+          no user input, hence set as HTML. After the skip link, above the
+          sticky header. Width and inset follow the header: max-w-6xl, px-5. */}
+      <div
+        className="[--betreiber-breite:72rem] [--betreiber-rand:1.25rem]"
+        dangerouslySetInnerHTML={{ __html: betreiberzeile }}
+      />
       <Header />
       {showYear && (
         <div className="sticky top-[var(--kopf-hoehe)] z-10">
