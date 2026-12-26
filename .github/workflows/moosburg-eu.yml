@@ -140,3 +140,17 @@ jobs:
           echo "Dateien übertragen: $(grep -c '^Transferring file' spiegeln.log || true)"
           echo "Entfernt: $(grep -c '^Removing' spiegeln.log || true)"
           tail -5 spiegeln.log
+
+      # Antwortet die Seite, und liegt dieser Build dort? Der Einstieg muss die
+      # Skriptdatei nennen, die dist-buerger/index.html nennt, und die Datei muss da
+      # sein. Hostinger bremst automatische Abrufe gelegentlich mit 403,
+      # deshalb mit Wiederholung (moosburg-eu/BRIEFING.md, Abschnitt 6).
+      - name: Probe nach dem Upload
+        run: |
+          skript=$(grep -oE 'src="[^"]+/assets/[^"]+\.js"' dist-buerger/index.html | head -1 | cut -d'"' -f2)
+          test -n "$skript" || { echo "dist-buerger/index.html nennt keine Skriptdatei."; exit 1; }
+          einstieg="https://moosburg.eu${skript%%assets/*}"
+          hole() { curl -sS --fail --retry 4 --retry-delay 6 --retry-all-errors "$@"; }
+          hole "$einstieg" | grep -qF "$skript" || { echo "$einstieg nennt $skript nicht."; exit 1; }
+          hole -o /dev/null "https://moosburg.eu$skript" || { echo "$skript fehlt auf dem Server."; exit 1; }
+          echo "$einstieg liefert diesen Build."
