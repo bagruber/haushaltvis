@@ -11,7 +11,7 @@
 //   - einen Laufzeitfehler wirft oder einen in die Konsole schreibt,
 //   - keine Überschrift in #inhalt bekommt,
 //   - auf eine andere Adresse weiterleitet (die App kennt sie dann nicht),
-//   - eine eigene Datei mit 400 oder mehr beantwortet bekommt.
+//   - eine eigene Datei nicht bekommt (400 oder mehr, oder index.html an ihrer Stelle).
 //
 // Die Adressen sind die Ordner mit index.html, die karten.mjs geschrieben
 // hat, also genau das, was ausgeliefert wird. Das sind über 5.000, fast alle
@@ -113,8 +113,18 @@ try {
   seite.on('console', (m) => {
     if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) fehler.push(`Konsole: ${m.text().slice(0, 200)}`)
   })
+  // `vite preview` beantwortet eine fehlende Datei mit index.html und 200.
+  // Eine eigene Datei, die als HTML kommt, obwohl sie nicht die Seite ist, fehlt also.
+  // entwurf.json darf fehlen: Ohne laufenden Entwurf räumt etl/build_web.py sie weg.
   seite.on('response', (r) => {
-    if (r.status() >= 400 && r.url().startsWith(herkunft + base)) fehler.push(`${r.status()} ${r.url().slice(herkunft.length)}`)
+    if (!r.url().startsWith(herkunft + base)) return
+    const pfad = r.url().slice(herkunft.length)
+    if (r.status() >= 400) fehler.push(`${r.status()} ${pfad}`)
+    else if (
+      r.request().resourceType() !== 'document' &&
+      (r.headers()['content-type'] ?? '').includes('text/html') &&
+      !pfad.endsWith('/data/entwurf.json')
+    ) fehler.push(`fehlt: ${pfad}`)
   })
 
   for (const pfad of pfade) {
