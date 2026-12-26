@@ -128,7 +128,8 @@ const PROJEKT_LINKS = [
   eintrag("/info"),
   eintrag("/methodik"),
   eintrag("/glossar"),
-  eintrag("/impressum", "Impressum und Kontakt"),
+  // On moosburg.eu the domain's Impressum applies, see Footer.
+  { ...eintrag("/impressum", "Impressum und Kontakt"), ...(buerger && { to: "https://moosburg.eu/impressum/" }) },
 ];
 
 /**
@@ -216,7 +217,11 @@ function UeberDasProjekt() {
             </ul>
             <p className="mt-2 flex flex-wrap gap-x-4 px-2 text-sm text-ink-muted">
               <Link to="/barrierefreiheit" className="hover:text-ink">Barrierefreiheit</Link>
-              <Link to="/datenschutz" className="hover:text-ink">Datenschutz</Link>
+              {buerger ? (
+                <a href="https://moosburg.eu/datenschutz/" className="hover:text-ink">Datenschutz</a>
+              ) : (
+                <Link to="/datenschutz" className="hover:text-ink">Datenschutz</Link>
+              )}
             </p>
           </div>
         </>
